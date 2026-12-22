@@ -9,7 +9,7 @@
 
 export const TABS = [
   ['stars', 'Stars'], ['weird', 'Weird'], ['planets', 'Planets'],
-  ['rocks', 'Rocks'], ['clouds', 'Clouds'], ['boom', 'Boom!'],
+  ['rocks', 'Rocks'], ['clouds', 'Clouds'], ['boom', 'Boom!'], ['shoot', 'Shoot!'],
 ];
 
 const star = (tab, name, m, r, warm, c, fact, more) => ({ tab, name, group: 'star', m, r, warm, skin: { t: 'star', c }, fact, ...more });
@@ -138,6 +138,24 @@ export const KINDS = {
     fact: 'Every star here burps out hot gas! If it hits a planet with air, look for glowing lights.' },
 };
 
+// Things to shoot through space, from tiny to huge. `kind` says how each one looks and behaves once it is out there.
+// `real` is its mass in kg and radius in km; the big ones weigh the same as their kind does in real.js.
+const lump = (...c) => ({ t: 'lump', c });
+export const SHOTS = {
+  sand: { name: 'Grain of Sand', kind: 'asteroid', r: 0.12, skin: lump('#a8843f', '#dcb765', '#f8e3a6'), real: [1e-6, 5e-7],
+    fact: 'So small that you can hardly see it. But at almost the speed of light, it hits harder than a huge bomb!' },
+  ball: { name: 'Bowling Ball', kind: 'asteroid', r: 0.16, skin: { t: 'rock', c: ['#2a2350', '#43388a', '#6a5cc4'] }, real: [7, 1.1e-4],
+    fact: 'Heavy enough to knock over ten pins. In space nothing slows it down, so it just keeps rolling along!' },
+  boulder: { name: 'House-Size Rock', kind: 'asteroid', r: 0.22, skin: lump('#5a5048', '#8a7c6e', '#b9ab98'), real: [1.2e7, 0.01],
+    fact: 'A rock like this exploded in the air above Russia in 2013. The bang broke thousands of windows!' },
+  dino: { name: 'Dinosaur Asteroid', kind: 'asteroid', r: 0.32, skin: lump('#4a3530', '#7a5348', '#a87a62'), real: [1e15, 5],
+    fact: 'As big as a city. One like this hit Earth 66 million years ago and ended the time of the dinosaurs.' },
+  moonshot: { name: 'Moon Twin', kind: 'moon', fact: 'As big and heavy as our Moon. If it hits a planet, it is a very bad day for both!' },
+  earthshot: { name: 'Earth Twin', kind: 'living', fact: 'A whole planet on the loose! It takes a gigantic push to get something this heavy moving.' },
+  jupitershot: { name: 'Jupiter Twin', kind: 'gas', fact: 'Heavier than all the other planets together. It tugs on everything it passes.' },
+  sunshot: { name: 'Sun Twin', kind: 'yellow', fact: 'A whole star flying by! Its pull can throw planets out of their paths without even touching them.' },
+};
+
 // Things you cannot pick from the tray: you have to make them happen.
 export const SECRETS = {
   supernova: { name: 'Supernova!', c: '#ff8a3d', icon: ['supergiant'], fact: 'A giant star exploded! For a few weeks it can outshine a whole galaxy.', hint: 'Make a huge star grow older' },
@@ -167,4 +185,4 @@ export const SECRETS = {
   eclipse: { name: 'Eclipse!', c: '#ffc94d', icon: ['moon', 'yellow'], fact: 'The moon’s shadow fell on its planet. If you stood there, the day would turn dark!', hint: 'Give a planet a moon and wait' },
 };
 
-export const info = id => KINDS[id] || SECRETS[id];
+export const info = id => KINDS[id] || SECRETS[id] || SHOTS[id];

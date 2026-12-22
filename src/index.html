@@ -19,7 +19,6 @@
     <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C9.5 4.5 6 4.3 3 5v13.5c3-.7 6.5-.5 9 1.5 2.5-2 6-2.2 9-1.5V5c-3-.7-6.5-.5-9 1.5zM12 6.5V20"/></symbol>
     <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4.5"/></symbol>
     <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
-    <symbol id="i-fast" viewBox="0 0 24 24"><path d="M3 5.5v13l8.5-6.5zM12.5 5.5v13L21 12z" fill="currentColor"/></symbol>
     <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9c1.5 1.700 1.5 4.3 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/></symbol>
     <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
     <symbol id="i-name" viewBox="0 0 24 24"><path d="M3 18 8 6l5 12M5 14h6M21 11.5v6.5M21 14.8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></symbol>
@@ -70,17 +69,25 @@
     <div class="tray-top">
       <div id="tabs" role="group" aria-label="Kinds of things"></div>
       <div id="speed" role="group" aria-label="Time">
-        <button data-speed="0" aria-pressed="false" aria-label="Stop time" title="Stop time"><svg><use href="#i-pause"/></svg></button>
-        <button data-speed="1" aria-pressed="true" aria-label="Normal time" title="Normal time"><svg><use href="#i-play"/></svg></button>
-        <button data-speed="4" aria-pressed="false" aria-label="Fast time" title="Fast time"><svg><use href="#i-fast"/></svg></button>
+        <button id="pause" aria-pressed="false" aria-label="Stop time" title="Stop time"><svg><use href="#i-pause"/></svg></button>
+        <div><span id="pace-text"></span><input id="pace" type="range" min="0" max="5" step="1" value="4" aria-label="Speed of time"></div>
       </div>
     </div>
-    <div id="items"></div>
+    <div id="shelf">
+      <div id="launch" hidden>
+        <label for="push">How fast?</label>
+        <b id="push-text"></b>
+        <input id="push" type="range" min="-4.5" max="3.35" step="0.05" value="-3">
+        <span id="push-like"></span>
+      </div>
+      <div id="items"></div>
+    </div>
   </section>
 
   <p id="tip" class="game" hidden></p>
   <div id="toast" class="panel" hidden><img alt=""><div><small>New sticker!</small><b></b><span></span></div></div>
   <img id="ghost" alt="" hidden>
+  <div id="aim" class="game" hidden></div>
 
   <main id="menu">
     <h1>Star Playground</h1>

@@ -1,7 +1,7 @@
 // Turns the world into pictures. Reads bodies, never changes the rules.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { KINDS } from './catalog.js';
+import { KINDS, SHOTS } from './catalog.js';
 import { parentOf, hostOf, pull, dist } from './physics.js';
 import { EDGE } from './world.js';
 import * as S from './shaders.js';
@@ -124,7 +124,7 @@ export function makeLook(b) {
       const un = parts.world.material.uniforms;
       un.uHeat.value = b.heat ?? skin.heat ?? 0; un.uAurora.value = b.aurora || 0; un.uLife.value = (b.comfy || 0) > 12 ? 1 : 0;
     }
-    if (parts.ring && b.ring && w) parts.ring.material.uniforms.uGrow.value = Math.min(1, (w.t - b.ring) / 2.5);
+    if (parts.ring && b.ring && w) parts.ring.material.uniforms.uGrow.value = Math.min(1, (w.show - b.ring) / 2.5);
     if (parts.coma) parts.coma.visible = !w || b.sun > 0.15;
   } };
   return look;
@@ -148,7 +148,7 @@ export class View {
     this.scene.add(this.sky);
 
     this.looks = new Map();
-    this.fx = []; this.waves = []; this.shake = 0;
+    this.fx = []; this.waves = []; this.shake = 0; this.pace = 1;
     this.pool = new Puffs(3000, 1); this.parts = []; this.scene.add(this.pool);
     this.rockMeshes = [['#5c4b40', '#85705f', '#ad9680'], ['#6b8a9c', '#a5c6d4', '#e4f4fa']].map(c => {
       const m = new THREE.InstancedMesh(lump, S.worldMat({ t: 'lump', c }), 900), o = new THREE.InstancedMesh(lump, S.inkMat('#071019', 0.6), 900);
@@ -234,10 +234,10 @@ export class View {
     cam.position.set(0, 1.9, 7.2); cam.lookAt(0, 0, 0);
     G.uLN.value = 1; G.uL.value[0].set(-30, 28, 34, 1); G.uON.value = 0;
     const wide = { ringed: 0.62, babystar: 0.42, blackhole: 0.38, quasar: 0.36, pulsar: 0.5, magnetar: 0.42, whitedwarf: 0.6, neutron: 0.5, asteroid: 1.1, comet: 0.62, visitor: 0.72, cluster: 1.5, galaxy: 1.6, crash: 1.5, moon: 0.95, dwarf: 1, wormhole: 1.3, supergiant: 1.35, redgiant: 1.25, reddwarf: 0.85 };
-    for (const [id, k] of Object.entries(KINDS)) {
+    for (const [id, k] of Object.entries({ ...KINDS, ...SHOTS })) {
       if (k.recipe) continue;
-      const g = makeLook({ kind: id, seed: 7.3, sun: 1, heat: k.skin.heat });
-      g.scale.setScalar(wide[id] || (k.group === 'cloud' ? 1.45 : 1.1)); g.userData.tick(1.2, 1, null); scene.add(g);
+      const g = makeLook({ kind: k.kind || id, skin: k.skin, seed: 7.3, sun: 1, heat: k.skin?.heat });
+      g.scale.setScalar(wide[id] || wide[k.kind] * (k.r ? 0.25 + k.r * 2 : 1) || (k.group === 'cloud' ? 1.45 : 1.1)); g.userData.tick(1.2, 1, null); scene.add(g);
       this.r.setClearColor(0, 0); this.r.render(scene, cam);
       const c = document.createElement('canvas'); c.width = c.height = size;
       c.getContext('2d').drawImage(this.r.domElement, 0, 0); // same tick, so the picture is still there
@@ -251,9 +251,10 @@ export class View {
   spark(o) { if (this.parts.length >= 3000) this.parts.shift(); o.max = o.life; o.col = new THREE.Color(o.c); this.parts.push(o); }
 
   burst(b, n, speed, colors, { size = 1, life = 2.5, glow = 0, flat = 0, base = null } = {}) {
+    const [bx, by, bz] = base ? [base.vx, base.vy, base.vz].map(v => v * this.pace) : [0, 0, 0];
     for (let i = 0; i < n; i++) {
       const a = rand(0, 6.283), h = rand(-1, 1) * (1 - flat), f = Math.sqrt(1 - h * h), v = speed * rand(0.35, 1);
-      this.spark({ x: b.x, y: b.y, z: b.z, vx: Math.cos(a) * f * v + (base?.vx || 0), vy: h * v + (base?.vy || 0), vz: Math.sin(a) * f * v + (base?.vz || 0),
+      this.spark({ x: b.x, y: b.y, z: b.z, vx: Math.cos(a) * f * v + bx, vy: h * v + by, vz: Math.sin(a) * f * v + bz,
         s: size * rand(0.5, 1.3), life: life * rand(0.5, 1.2), c: colors[i % colors.length], glow });
     }
   }
@@ -266,11 +267,25 @@ export class View {
     this.scene.add(g); this.fx.push({ m: g, life, max: life, kind: 'beam' });
   }
 
+  /** A glowing line from where shot b was last time to where it is now, as it can cross the whole sky between two pictures. */
+  streak(b) {
+    const { x, y, z } = b.tail, d = dist(b, b.tail), n = Math.min(300, Math.ceil(d * 1.5)), s = Math.max(Math.min(1.5, b.r * 0.5), this.cam.position.distanceTo(b) * 0.003); // wide enough to see from afar
+    for (let i = 1; i <= n; i++) { const k = i / n; this.spark({ x: x + (b.x - x) * k, y: y + (b.y - y) * k, z: z + (b.z - z) * k, vx: 0, vy: 0, vz: 0, s, life: 1.5, c: b.skin.c[2], glow: 1 }); }
+    b.tail = { x: b.x, y: b.y, z: b.z };
+  }
+
   /** What each kind of world event looks like. */
   event(type, d) {
     const fire = ['#ff6a2a', '#ffb03a', '#fff0a8', '#e0404f'];
     switch (type) {
       case 'wobble': d.wobble = 1; break;
+      case 'hit': this.streak(d.shot); break;
+      case 'lost': if (d.shot) this.streak(d); break;
+      case 'smash': {
+        const b = d.b, big = Math.min(5, Math.max(1, b.r)), c = b.skin.c.slice(0, 3);
+        this.glow(b, 24 * big, '#ffcf8a', 1.4); this.ring3(b, 18 * big, '#ffd9a0', 1.8); this.shake = Math.min(1, 0.4 + big * 0.15);
+        this.burst(b, 200, 7 * big, [...fire, ...c], { size: 0.45 * big, life: 3, base: b }); break;
+      }
       case 'supernova': this.glow(d, 130, '#ffcf8a', 1.8); this.ring3(d, 120, '#ffd9a0', 2.6); this.burst(d, 260, 34, [...fire, '#6fd0ee'], { size: 2.6, life: 3 }); this.shake = 1; break;
       case 'hypernova': this.glow(d, 120, '#c7a8ff', 1.8); this.ring3(d, 110, '#d9c4ff', 2.4); this.beams(d, '#d3b8ff', 260, 14, 3.5); this.burst(d, 240, 34, ['#8c6cff', '#c9b0ff', '#ffffff', '#ff7ab0'], { size: 2.4, life: 3 }); this.shake = 1; break;
       case 'whitenova': this.glow(d, 110, '#cfeaff', 1.6); this.ring3(d, 100, '#e4f5ff', 2.2); this.burst(d, 230, 32, ['#ffffff', '#a8dcf8', '#ffd58a', '#f0904a'], { size: 2.2, life: 3 }); this.shake = 0.8; break;
@@ -308,17 +323,18 @@ export class View {
   emit(w, dt) {
     const stars = w.bodies.filter(b => b.warm);
     const away = (b, s) => { const d = dist(b, s) || 1; return [(b.x - s.x) / d, (b.y - s.y) / d, (b.z - s.z) / d]; };
-    const often = rate => Math.random() < rate * dt;
+    const q = this.pace, often = rate => Math.random() < rate * dt;
     for (const b of w.bodies) {
+      if (b.shot && dist(b, b.tail) > 0.3) this.streak(b); // a slow one waits, or the trail would pile up
       const s = stars.length && (b.kind === 'comet' || b.boil) ? stars.reduce((p, q) => (dist(q, b) / q.warm < dist(p, b) / p.warm ? q : p)) : null;
       if (s && b.kind === 'comet' && b.sun > 0.15) {
         const [x, y, z] = away(b, s), k = Math.min(1.6, 0.5 + b.sun * 0.35);
         for (let i = 0; i < 3; i++) if (often(28)) this.spark({ x: b.x, y: b.y, z: b.z, vx: x * 24 * k, vy: y * 24 * k, vz: z * 24 * k, s: rand(0.18, 0.4), life: 0.9 * k, c: '#7cd3ff', glow: 1 });
-        for (let i = 0; i < 3; i++) if (often(28)) this.spark({ x: b.x, y: b.y, z: b.z, vx: b.vx * 0.55 + x * 8 * k + rand(-0.8, 0.8), vy: b.vy * 0.55 + y * 8 * k, vz: b.vz * 0.55 + z * 8 * k + rand(-0.8, 0.8), s: rand(0.3, 0.75), life: 1.7 * k, c: '#f5e3b8' });
+        for (let i = 0; i < 3; i++) if (often(28)) this.spark({ x: b.x, y: b.y, z: b.z, vx: b.vx * q * 0.55 + x * 8 * k + rand(-0.8, 0.8), vy: b.vy * q * 0.55 + y * 8 * k, vz: b.vz * q * 0.55 + z * 8 * k + rand(-0.8, 0.8), s: rand(0.3, 0.75), life: 1.7 * k, c: '#f5e3b8' });
       }
-      if (s && b.boil && often(45)) { const [x, y, z] = away(b, s); this.spark({ x: b.x + x * b.r, y: b.y + rand(-1, 1) * b.r * 0.6, z: b.z + z * b.r, vx: b.vx * 0.7 + x * 7, vy: y * 7, vz: b.vz * 0.7 + z * 7, s: rand(0.4, 0.9), life: 1.5, c: '#ffb39a' }); }
+      if (s && b.boil && often(45)) { const [x, y, z] = away(b, s); this.spark({ x: b.x + x * b.r, y: b.y + rand(-1, 1) * b.r * 0.6, z: b.z + z * b.r, vx: b.vx * q * 0.7 + x * 7, vy: y * 7, vz: b.vz * q * 0.7 + z * 7, s: rand(0.4, 0.9), life: 1.5, c: '#ffb39a' }); }
       if (b.donor && often(70)) this.spark({ from: b.donor, to: b, live: 1, turn: 1.3, lift: rand(-0.4, 0.4), s: rand(0.3, 0.75), life: rand(1.4, 2), c: b.donor.skin.c[1], glow: 1 });
-      if (KINDS[b.kind].wind && often(60)) { const a = rand(0, 6.28), h = rand(-1, 1), f = Math.sqrt(1 - h * h), v = 15; this.spark({ x: b.x + Math.cos(a) * f * b.r, y: b.y + h * b.r, z: b.z + Math.sin(a) * f * b.r, vx: b.vx + Math.cos(a) * f * v, vy: h * v, vz: b.vz + Math.sin(a) * f * v, grow: 1, s: rand(0.5, 1), life: 1.6, c: ['#a0b4ff', '#ff9ac0', '#e6e0ff'][Math.floor(rand(0, 3))] }); }
+      if (KINDS[b.kind].wind && often(60)) { const a = rand(0, 6.28), h = rand(-1, 1), f = Math.sqrt(1 - h * h), v = 15; this.spark({ x: b.x + Math.cos(a) * f * b.r, y: b.y + h * b.r, z: b.z + Math.sin(a) * f * b.r, vx: b.vx * q + Math.cos(a) * f * v, vy: h * v, vz: b.vz * q + Math.sin(a) * f * v, grow: 1, s: rand(0.5, 1), life: 1.6, c: ['#a0b4ff', '#ff9ac0', '#e6e0ff'][Math.floor(rand(0, 3))] }); }
     }
   }
 
@@ -358,7 +374,9 @@ export class View {
     un.uC.value.forEach((x, i) => x.copy(c).multiplyScalar(0.85 + i * 0.3));
   }
 
-  frame(w, real, dt, follow) {
+  /** dt is show time (see World.update); worlds themselves move and turn `pace` times as fast. */
+  frame(w, real, dt, follow, pace) {
+    this.pace = pace;
     if (!this.lines3d) this.adapt(real); // before drawing: resizing wipes the canvas
 
     const t = G.uTime.value += dt || real * 0.15, cam = this.cam;
@@ -381,7 +399,7 @@ export class View {
       if (KINDS[b.kind].pulse) s *= 1 + 0.12 * Math.sin(w.t * 2.2);
       if (b.wobble > 0) { s *= 1 + 0.1 * Math.sin(t * 40) * b.wobble; if (!b.dying) b.wobble -= real; }
       l.scale.setScalar(s); b.seen = s;
-      l.userData.tick(dt, t, w);
+      l.userData.tick(dt * pace, t, w);
       if (b.group === 'cloud' && b.fades) l.scale.multiplyScalar(1 + b.age / b.fades);
       if (b.group === 'cloud' && b.fades) l.traverse(m => { if (m.isMesh) m.material.uniforms.uAlpha.value = 0.5 * Math.min(1, (b.fades - b.age) / 20); });
     }

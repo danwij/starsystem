@@ -1,12 +1,14 @@
 // The rules of the universe: what exists, what happens when things meet, grow old or get hot.
 // Knows nothing about graphics; it reports what happened through `on(type, data)`.
-import { KINDS } from './catalog.js';
+import { KINDS, SHOTS } from './catalog.js';
 import { step, orbit, dist, pull, parentOf, isCompact } from './physics.js';
+import { crashEnergy, hold, toSpeed } from './real.js';
 
 export const DT = 1 / 120;
 export const MAX_BODIES = 70;
 const MAX_ROCKS = 900;
 export const EDGE = 700; // things that drift farther than this are gone
+const STRIDE = 0.5; // shots move at most this far at a time, so they cannot skip through a planet
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
@@ -16,12 +18,12 @@ const sq = x => x * x;
 export class World {
   constructor(on = () => {}) { this.on = on; this.clear(); }
 
-  clear() { this.bodies = []; this.rocks = []; this.t = 0; this.tick = 0; this.later = []; this.seq = 0; }
+  clear() { this.bodies = []; this.rocks = []; this.t = this.show = 0; this.tick = 0; this.later = []; this.seq = 0; }
 
   found(id, b) { this.on('found', { id, b }); }
 
-  /** Run fn after some game time, so pausing also pauses the show. */
-  after(sec, fn) { this.later.push({ t: this.t + sec, fn }); }
+  /** Run fn after some show time (see update), so pausing also pauses the show. */
+  after(sec, fn) { this.later.push({ t: this.show + sec, fn }); }
 
   add(kind, x, z, extra = {}) {
     if (this.bodies.length >= MAX_BODIES) { this.on('full'); return null; }
@@ -44,7 +46,7 @@ export class World {
   /** Turn b into another kind, keeping place and speed. `size` eases towards the new radius. */
   become(b, kind, extra = {}) {
     const size = b.size;
-    Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0 }, extra);
+    Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0, shot: null }, extra);
     b.size = size;
     this.on('changed', b);
   }
@@ -69,7 +71,17 @@ export class World {
     return b;
   }
 
+  /** Shoot something from a point, or from the surface of a body, in direction `dir` (length 1). `push`: see real.js. */
+  shoot(id, from, dir, push) {
+    const { kind, name, r = KINDS[kind].r, skin = KINDS[kind].skin } = SHOTS[id];
+    const out = from.r ? (from.r + r) * 1.1 : 0, v = toSpeed(push);
+    const x = from.x + dir.x * out, y = from.y + dir.y * out, z = from.z + dir.z * out;
+    return this.add(kind, x, z, { y, name, r, size: r, skin, shot: id, push, tail: { x, y, z },
+      vx: (from.vx || 0) + dir.x * v, vy: (from.vy || 0) + dir.y * v, vz: (from.vz || 0) + dir.z * v });
+  }
+
   settle(b) {
+    b.shot = null; // from now on it is just a thing in space
     if (b.fixed) return;
     const k = KINDS[b.kind];
     if (b.kind === 'comet') orbit(b, this.bodies, this.rocks, { ecc: 0.72, tilt: rand(-0.3, 0.3) });
@@ -96,29 +108,43 @@ export class World {
     return this.rocks.slice(from);
   }
 
-  update(dt) {
-    this.t += dt; this.tick++;
-    step(this.bodies, this.rocks, dt);
-    this.collide();
-    if (this.tick % 12 === 0) this.live(dt * 12);
+  /** dt is game time. `show` is the time for effects: it stays the same when time is slowed down, or an explosion would take days. */
+  update(dt, show = dt) {
+    this.t += dt; this.show += show; this.tick++;
+    for (let left = dt; left > 0;) {
+      const shots = this.bodies.filter(b => b.shot), fastest = Math.max(0, ...shots.map(b => Math.hypot(b.vx, b.vy, b.vz)));
+      const part = Math.min(left, STRIDE / fastest);
+      step(this.bodies, this.rocks, part);
+      this.collide();
+      for (const b of shots) if (!b.gone) this.edge(b);
+      left -= part;
+    }
+    if (this.tick % 12 === 0) this.live(dt * 12, show * 12);
     if (this.later.length) {
-      const due = this.later.filter(l => l.t <= this.t);
-      if (due.length) { this.later = this.later.filter(l => l.t > this.t); due.forEach(l => l.fn()); }
+      const due = this.later.filter(l => l.t <= this.show);
+      if (due.length) { this.later = this.later.filter(l => l.t > this.show); due.forEach(l => l.fn()); }
     }
   }
 
   // ---------------------------------------------------------------- slow changes
-  live(dt) {
+  /** Takes b away if it left space. */
+  edge(b) {
+    if (Math.hypot(b.x, b.y, b.z) <= EDGE || b.group === 'sky') return false;
+    this.remove(b); this.on('lost', b);
+    return true;
+  }
+
+  live(dt, show) {
     const stars = this.bodies.filter(b => b.warm);
     for (const b of [...this.bodies]) {
       if (b.gone) continue;
-      b.age += dt;
-      b.size += (b.r - b.size) * Math.min(1, dt * 1.6);
-      if (b.aurora > 0) b.aurora -= dt;
-      if (b.hot > 0) b.hot = Math.max(0, b.hot - dt * 0.12);
-      if (Math.hypot(b.x, b.y, b.z) > EDGE && b.group !== 'sky') { this.remove(b); this.on('lost', b); continue; }
+      b.age += b.fades && b.group === 'cloud' ? show : dt;
+      b.size += (b.r - b.size) * Math.min(1, show * 1.6);
+      if (b.aurora > 0) b.aurora -= show;
+      if (b.hot > 0) b.hot = Math.max(0, b.hot - show * 0.12);
+      if (this.edge(b)) continue;
 
-      if (b.group === 'planet' || b.group === 'moon') this.weather(b, stars, dt);
+      if (b.group === 'planet' || b.group === 'moon') this.weather(b, stars, dt, show);
       if (b.kind === 'comet') {
         b.sun = this.heatAt(b, stars);
         if (b.sun > 0.9 && !b.held) this.found('tails', b);
@@ -155,14 +181,14 @@ export class World {
     return s;
   }
 
-  weather(b, stars, dt) {
+  weather(b, stars, dt, show) {
     const s = b.sun = this.heatAt(b, stars), k = KINDS[b.kind];
     // heat: -1 frozen, 0 normal, 1 dried out, 2 melted
     let goal = k.skin.heat || 0;
     if (!k.gas && s > 7) goal = 2;
     else if (b.kind === 'living') goal = s < 0.4 ? -1 : s > 2 ? 1 : 0;
     if (b.hot) goal = Math.max(goal, b.hot * 2);
-    b.heat += Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - b.heat));
+    b.heat += Math.max(-show * 0.5, Math.min(show * 0.5, goal - b.heat));
     if (b.held) return;
     if (b.kind === 'living') {
       if (b.heat < -0.9) this.found('snowball', b);
@@ -214,7 +240,7 @@ export class World {
         const exit = this.bodies.find(o => o.id === a.pair);
         if (!exit) return false;
         this.on('jump', a); this.on('jump', exit);
-        Object.assign(b, { x: exit.x, y: exit.y, z: exit.z, jumped: this.t + 2 });
+        Object.assign(b, { x: exit.x, y: exit.y, z: exit.z, tail: { x: exit.x, y: exit.y, z: exit.z }, jumped: this.t + 2 });
         this.found('jump', b);
       }
       return false;
@@ -227,11 +253,12 @@ export class World {
       return true;
     }
     // Roche limit: a moon this close is pulled apart into rings.
-    if (a.group === 'planet' && (b.group === 'moon' || b.kind === 'dwarf') && a.r > b.r * 1.8 && d < a.r * 1.6) {
-      a.ring = this.t || 1e-3; this.on('ring', { a, b }); this.remove(b); this.on('changed', a); this.found('rings', a);
+    if (a.group === 'planet' && !b.shot && (b.group === 'moon' || b.kind === 'dwarf') && a.r > b.r * 1.8 && d < a.r * 1.6) {
+      a.ring = this.show || 1e-3; this.on('ring', { a, b }); this.remove(b); this.on('changed', a); this.found('rings', a);
       return true;
     }
     if (!touch) return false;
+    if ((a.shot || b.shot) && a.group !== 'hole' && this.smash(a, b)) return true;
 
     if (isCompact(a) && isCompact(b)) {
       const quiet = a.group === 'hole' && b.group === 'hole';
@@ -260,7 +287,7 @@ export class World {
     }
     if (b.group === 'rock') {
       this.on('bonk', { a, b }); this.remove(b);
-      if (a.group === 'planet') { a.hot = Math.max(a.hot, 0.25); this.found('crater', a); }
+      if (a.group === 'planet') { if (!b.shot) a.hot = Math.max(a.hot, 0.25); this.found('crater', a); }
       return true;
     }
     // two worlds
@@ -279,11 +306,33 @@ export class World {
     return true;
   }
 
+  /** A shot hits something. Returns false if the bigger one, a, survives: then the usual rules apply. */
+  smash(a, b) {
+    const [shot, target] = b.shot ? [b, a] : [a, b], e = crashEnergy(a, b);
+    this.on('hit', { shot, target, e });
+    if (e < hold(a)) {
+      if (a.group === 'planet' || a.group === 'moon') a.hot = Math.max(a.hot, Math.min(1, 1 + Math.log10(e / hold(a)) / 12));
+      return false;
+    }
+    Object.assign(shot, { vx: target.vx, vy: target.vy, vz: target.vz }); // the pieces stay where they can be seen
+    for (const o of [a, b]) {
+      this.on(o.group === 'rock' ? 'bonk' : 'smash', { a: o, b: o });
+      this.remove(o);
+      if (o.group === 'star' || o.group === 'dead') this.cloud('remnant', o);
+      for (let i = o.group === 'rock' ? 0 : Math.min(40, MAX_ROCKS - this.rocks.length); i > 0; i--) {
+        const p = { r: 0, m: 0, size: rand(0.12, 0.42), icy: 0, spin: rand(0, 6) };
+        for (const k of ['x', 'y', 'z']) { p[k] = o[k] + rand(-0.6, 0.6) * o.r; p['v' + k] = o['v' + k] + rand(-4, 4); }
+        this.rocks.push(p);
+      }
+    }
+    return true;
+  }
+
   /** a swallows b, keeping the total momentum. */
   absorb(a, b) {
     const M = a.m + b.m || 1;
     if (a.group !== 'planet' || b.group === 'planet') for (const k of ['vx', 'vy', 'vz']) a[k] = (a[k] * a.m + b[k] * b.m) / M;
-    a.m = M;
+    a.m = M; a.shot = null;
     if (a.group === 'hole') a.r = Math.min(9, a.r * Math.cbrt(M / (M - b.m)));
     this.remove(b);
   }

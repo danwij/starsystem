@@ -11,6 +11,8 @@ npm start
 
 - **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
 - Drag a picture into space, or tap it and then tap in space
+- **Shoot!** tab: pick anything from a grain of sand to a second Sun, set how fast it goes (up to 99.99999% of light speed), press where it starts and drag to aim. Press on a planet to shoot from there
+- Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom
 - Settings (the gear): cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
@@ -35,15 +37,16 @@ The builds are not code-signed, so Windows shows a SmartScreen warning the first
 
 ## What is real and what is squeezed
 
-Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons.
+Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons. Shots too: their speed on the Earth-to-Sun scale (light takes 8 minutes), their energy by Einstein's formula, and whether that is enough to break a world apart for good (`src/real.js`).
 
 Squeezed so it fits a screen and a child's patience:
 
 - Sizes, distances and times are compressed. Planets are far too big for their orbits.
 - Planets pull harder than they should, so moons can orbit on screen; in return their pull stops at a set reach (`src/physics.js`).
+- Explosions and glowing craters keep their own pace when time is slowed down, or they would last for days.
 - Star ages, mass theft and inspirals take seconds instead of millions of years.
 - Wormholes are pure theory, and the game says so.
 
 ## Code
 
-`catalog.js` things and facts · `physics.js` gravity and orbits · `world.js` rules and events · `systems.js` solar system and random generator · `shaders.js` cartoon and realistic shading · `view.js` drawing · `app.js` buttons · `settings.js` choices · `sound.js` sounds · `music.js` the background tune
+`catalog.js` things and facts · `physics.js` gravity and orbits · `real.js` real speeds, masses and energies · `world.js` rules and events · `systems.js` solar system and random generator · `shaders.js` cartoon and realistic shading · `view.js` drawing · `app.js` buttons · `settings.js` choices · `sound.js` sounds · `music.js` the background tune

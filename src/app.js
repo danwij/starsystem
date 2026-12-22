@@ -1,9 +1,10 @@
 // Glue: buttons and fingers on one side, the world and its picture on the other.
-import { KINDS, SECRETS, TABS, info } from './catalog.js';
+import { KINDS, SECRETS, SHOTS, TABS, info } from './catalog.js';
 import { World, DT } from './world.js';
 import { solar, surprise } from './systems.js';
 import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
+import { TIMES, energy, like, massOf, speedText, toSpeed } from './real.js';
 import { play, sound, tune } from './sound.js';
 import { OPTIONS, bestLines, clean, limiter } from './settings.js';
 
@@ -11,7 +12,7 @@ const $ = id => document.getElementById(id);
 const canvas = $('space');
 const view = new View(canvas);
 const world = new World(onEvent);
-let speed = 1, armed = null, card = null, follow = null, names = true, started = false;
+let speed = 1, armed = null, aim = null, card = null, follow = null, names = true, started = false;
 
 // ---------------------------------------------------------------- pictures for buttons and stickers
 const pics = {}, picSets = {};
@@ -46,7 +47,7 @@ function starsPic() {
 /** Makes all pictures in the style the view has now. */
 function drawPics() {
   Object.assign(pics, picSets[view.real] ||= {
-    ...Object.fromEntries(Object.entries({ ...KINDS, ...SECRETS }).map(([id, k]) => [id, view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon))])),
+    ...Object.fromEntries(Object.entries({ ...KINDS, ...SECRETS, ...SHOTS }).map(([id, k]) => [id, view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon))])),
     '#random': groupPic(['blue', 'eyeball', 'nursery']), '#empty': starsPic(),
   });
   for (const i of document.querySelectorAll('img[data-pic]')) i.src = pics[i.dataset.pic];
@@ -94,15 +95,15 @@ const WORDS = {
   supernova: ['KABOOM!', '#ff8a3d', 'big'], hypernova: ['ZZZAP!', '#c9a8ff', 'big'], whitenova: ['KA-BLAM!', '#c4ecff', 'big'], kilonova: ['BLING!', '#ffd23f', 'gold'],
   nova: ['POP!', '#8fe0ff', 'mid'], waves: ['WOBBLE!', '#6fd3ff', 'waves'], shred: ['SLURP!', '#ff9a7a', 'slurp'], gulp: ['GULP!', '#ffb03a', 'gulp'], hug: ['SMOOSH!', '#ffe27a', 'mid'],
   bonk: ['BONK!', '#ffb35c', 'small'], crash: ['CRASH!', '#ff9d5c', 'big'], ring: ['CRUMBLE!', '#d9e07a', 'mid'], jump: ['ZOOP!', '#48d6b4', 'whoosh'], flare: ['FWOOSH!', '#ffd84d', 'whoosh'],
-  radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
+  radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], smash: ['SMASH!', '#ff9d5c', 'big'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
 };
 let lastWord = 0;
 function onEvent(type, d) {
   if (type === 'found') { if (!document.body.classList.contains('in-menu') && sticker(d.id)) toast(d.id); return; }
   if (type === 'full') return tip('Space is full! Take something away first.', 3500);
   if (type === 'changed') { if (card?.b === d) showCard(d.kind, d, Boolean(follow)); return; }
-  if (type === 'lost') return;
   view.event(type, d);
+  if (type === 'hit') return tip(`${d.shot.name} hit ${d.target.name} like ${like(d.e)}!`, 7000);
   const w = WORDS[type]; if (!w || document.body.classList.contains('in-menu')) return;
   const now = performance.now(), b = d.b || d, big = ['big', 'gold', 'waves'].includes(w[2]);
   if (!big && now - lastWord < 450) return;
@@ -133,7 +134,7 @@ function showCard(id, b, go) {
 function closeCard() { card = follow = null; $('card').hidden = true; window.speechSynthesis?.cancel(); }
 
 function visit(b) {
-  play('tap'); sticker(b.kind); showCard(b.kind, b, true);
+  play('tap'); if (!b.shot) sticker(b.kind); showCard(b.shot || b.kind, b, true);
   if (follow) view.zoomTo = Math.min(300, Math.max(9, b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8)));
 }
 $('card-close').onclick = () => { play('tap'); closeCard(); };
@@ -147,18 +148,43 @@ $('speak').onclick = () => {
   s.voice = voices()[0]; s.lang = s.voice.lang; s.rate = 0.9; s.pitch = 1.1; speechSynthesis.speak(s);
 };
 
+// ---------------------------------------------------------------- shooting things
+const push = () => 10 ** $('push').value;
+function showPush() {
+  $('push').ariaValueText = $('push-text').textContent = speedText(push());
+  $('push-like').textContent = SHOTS[armed] ? `Hits like ${like(energy(massOf({ shot: armed, kind: SHOTS[armed].kind }), push()))}` : 'Pick something to shoot!';
+}
+$('push').oninput = showPush;
+/** The thing under the pointer, or else the place in space at that height. */
+const spot = (x, y, height = 0) => view.pick(x, y, world.bodies.filter(b => b.group !== 'cloud' && b.group !== 'sky')) || { y: height, ...view.floor(x, y, height) };
+function drawAim(x, y) {
+  const s = view.screen(aim), el = $('aim'), dx = x - s.x, dy = y - s.y;
+  el.hidden = Math.hypot(dx, dy) < 9;
+  el.style.cssText = `left:${s.x}px;top:${s.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)`;
+}
+function fire(id, from, to) {
+  const x = to.x - from.x, y = to.y - from.y, z = to.z - from.z, d = Math.hypot(x, y, z);
+  if (d < 1e-6) return tip('Drag farther to aim!', 3000);
+  const b = world.shoot(id, from, { x: x / d, y: y / d, z: z / d }, push());
+  if (!b) return;
+  play('whoosh'); showCard(id, b, false);
+  const wait = 100 / (toSpeed(push()) * speed); // seconds to cross a good part of the screen
+  if (speed) tip(wait < 0.5 ? 'Whoosh! Too fast to see? Slow down time!' : wait > 60 ? 'It is on its way! Speed up time to see it move.' : '', 5000);
+}
+
 // ---------------------------------------------------------------- tray
 let tipTimer;
 function tip(text, ms) { clearTimeout(tipTimer); $('tip').textContent = text || ''; $('tip').hidden = !text; if (ms) tipTimer = setTimeout(() => tip(), ms); }
 function arm(id) {
-  armed = id; document.body.classList.toggle('armed', !!id);
+  armed = id; aim = null; $('aim').hidden = true; showPush(); document.body.classList.toggle('armed', !!id);
   for (const b of $('items').children) b.setAttribute('aria-pressed', b.dataset.id === id);
-  tip(id && 'Now tap in space!');
+  tip(id && (SHOTS[id] ? 'Press where it starts, then drag to aim!' : 'Now tap in space!'));
 }
 function showTab(tab) {
   arm(null);
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
-  $('items').replaceChildren(...Object.entries(KINDS).filter(([, k]) => k.tab === tab).map(([id, k]) => {
+  $('launch').hidden = tab !== 'shoot';
+  $('items').replaceChildren(...Object.entries(tab === 'shoot' ? SHOTS : KINDS).filter(([, k]) => tab === 'shoot' || k.tab === tab).map(([id, k]) => {
     const b = document.createElement('button'), i = new Image();
     setPic(i, id); i.alt = ''; i.draggable = false; b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
     return b;
@@ -169,6 +195,7 @@ $('tabs').append(...TABS.map(([id, name]) => { const b = document.createElement(
 showTab('stars');
 
 function placeAt(id, x, y) {
+  if (SHOTS[id]) return fire(id, spot(x, y), view.ctl.target); // no aim: off to the middle of the view
   let b;
   if (KINDS[id].group === 'sky') { const p = view.far(x, y); b = world.add(id, p.x, p.z, { y: p.y }); }
   else { const p = view.floor(x, y); b = world.place(id, p.x, p.z); }
@@ -198,7 +225,7 @@ addEventListener('pointerup', e => {
   if (moved) { arm(null); if (document.elementFromPoint(e.clientX, e.clientY) === canvas) placeAt(id, e.clientX, e.clientY); }
   else { play('tap'); arm(armed === id ? null : id); }
 });
-addEventListener('pointercancel', () => { carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = null; view.ctl.enabled = true; });
+addEventListener('pointercancel', () => { carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = aim = null; $('aim').hidden = true; view.ctl.enabled = true; });
 
 // ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around, right button to move around
 let press = null, down = null;
@@ -209,11 +236,13 @@ function familyOf(b) {
 }
 canvas.addEventListener('pointerdown', e => {
   down = { x: e.clientX, y: e.clientY };
+  if (SHOTS[armed] && !e.button && e.isPrimary) { aim = spot(e.clientX, e.clientY); view.ctl.enabled = false; canvas.setPointerCapture(e.pointerId); return; }
   if (e.button || armed || !e.isPrimary) return;
   const b = view.pick(e.clientX, e.clientY, world.bodies);
   if (b) { press = { b, family: [] }; view.ctl.enabled = false; }
 }, { capture: true });
 canvas.addEventListener('pointermove', e => {
+  if (aim) return drawAim(e.clientX, e.clientY);
   if (e.buttons & 2 && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) follow = null; // moving away: let go of what we were visiting
   if (!press) { canvas.style.cursor = !e.buttons && !armed && view.pick(e.clientX, e.clientY, world.bodies) ? 'pointer' : ''; return; }
   const { b } = press;
@@ -237,10 +266,11 @@ function letGo() {
 }
 canvas.addEventListener('pointerup', e => {
   const tapped = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9;
-  if (armed && tapped) placeAt(armed, e.clientX, e.clientY);
+  if (aim && !tapped) fire(armed, aim, spot(e.clientX, e.clientY, aim.y));
+  else if (armed && tapped) placeAt(armed, e.clientX, e.clientY);
   else if (press?.b.held) letGo();
   else if (press && tapped && !press.b.gone) visit(press.b);
-  press = down = null; view.ctl.enabled = true;
+  press = down = aim = null; $('aim').hidden = true; view.ctl.enabled = true;
 });
 canvas.addEventListener('wheel', () => { view.zoomTo = 0; }, { passive: true });
 
@@ -255,14 +285,17 @@ $('zout').onclick = () => { play('tap'); view.zoom(1.5); };
 $('all').onclick = () => { play('tap'); closeCard(); view.lookAtAll(world); };
 $('book').onclick = () => { play('tap'); openAlbum(); };
 $('album-close').onclick = () => $('album').close();
-$('speed').onclick = e => {
-  const b = e.target.closest('button'); if (!b) return;
-  speed = +b.dataset.speed; play('tap');
-  for (const x of $('speed').children) x.setAttribute('aria-pressed', x === b);
-};
+function setTime(stop) {
+  const [v, text] = TIMES[$('pace').value];
+  speed = stop ? 0 : v; $('pause').setAttribute('aria-pressed', stop);
+  $('pace').ariaValueText = text; $('pace-text').textContent = stop ? 'Time is stopped' : text;
+}
+$('pause').onclick = () => { play('tap'); setTime(speed > 0); };
+$('pace').oninput = () => setTime(false);
+setTime(false);
 addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (armed) arm(null); else if (card) closeCard(); }
-  if (e.key === ' ' && e.target === document.body && !document.body.classList.contains('in-menu')) $('speed').children[speed ? 0 : 1].click();
+  if (e.key === ' ' && e.target === document.body && !document.body.classList.contains('in-menu')) $('pause').click();
 });
 
 // ---------------------------------------------------------------- settings
@@ -338,7 +371,7 @@ function drawLabels() {
   let n = 0;
   const taken = [], first = { star: 0, hole: 0, dead: 0, planet: 1, moon: 2, rock: 3 };
   if (names && !document.body.classList.contains('in-menu')) for (const b of [...world.bodies].sort((p, q) => first[p.group] - first[q.group])) {
-    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet') continue;
+    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && !b.shot) continue;
     const s = view.screen(b); if (!s.on) continue;
     const d = Math.hypot(b.x - view.cam.position.x, b.y - view.cam.position.y, b.z - view.cam.position.z);
     if (b.group === 'moon' && d > 60) continue;
@@ -365,13 +398,14 @@ function loop(now) {
   if (!due(now, settings.fps)) return;
   // Right after loading, `now` can lie seconds before `last`. Without the max, time would stand still for that long.
   const real = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
-  saved += real * speed;
+  const pace = Math.min(1, speed); // below normal speed the steps get smaller, not fewer, so everything still moves smoothly
+  saved += real * (speed && Math.max(1, speed));
   let steps = 0;
   // Never fall behind for long: on a slow computer time simply runs slower.
-  while (saved >= DT && steps < 32) { world.update(DT); saved -= DT; steps++; }
+  while (saved >= DT && steps < 32) { world.update(DT * pace, DT); saved -= DT; steps++; }
   if (steps === 32) saved = 0;
   if (card?.b?.gone) closeCard();
-  view.frame(world, real, steps * DT, follow);
+  view.frame(world, real, steps * DT, follow, pace);
   drawLabels();
 }
 requestAnimationFrame(loop);
