@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import { bestLines, clean, limiter } from '../src/settings.js';
 
 test('settings: keeps good values, repairs bad ones', () => {
-  const start = { style: 'cartoon', full: false, lines: 0, fps: 0 };
+  const start = { style: 'cartoon', music: true, full: false, lines: 0, fps: 0 };
   assert.deepEqual(clean(null), start);
   assert.deepEqual(clean({ style: 'oil paint', full: 'yes', lines: -5, fps: '60', extra: 1 }), start);
-  const good = { style: 'real', full: true, lines: 1080, fps: 30 };
+  const good = { style: 'real', music: false, full: true, lines: 1080, fps: 30 };
   assert.deepEqual(clean(good), good);
 });
 

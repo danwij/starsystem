@@ -1,6 +1,8 @@
 // Little synthesised sounds, so there are no audio files to ship. (Yes, real space is silent.)
+import { BAR, band } from './music.js';
+
 let ctx, out;
-export const sound = { on: true };
+export const sound = { on: true, music: true };
 
 function ready() {
   if (!sound.on) return false;
@@ -38,3 +40,20 @@ const SOUNDS = {
   whoosh: () => rumble(0.7, 3000, 0.3),
 };
 export function play(name) { if (ready()) SOUNDS[name]?.(); }
+
+let players, timer;
+/** Starts or stops the music. Call it after changing `sound`. */
+export function tune() {
+  const on = sound.on && sound.music;
+  if (on === Boolean(players)) return;
+  if (!on) { clearInterval(timer); players.stop(); players = null; return; }
+  ready(); players = band(ctx, out);
+  let n = 0, next = ctx.currentTime + 0.3;
+  const ahead = () => { // well ahead, so the music does not stutter while the pictures are being made
+    next = Math.max(next, ctx.currentTime);
+    while (next < ctx.currentTime + 5) { players.play(n++, next); next += BAR; }
+  };
+  ahead(); timer = setInterval(ahead, 500);
+}
+// No music from a window nobody can see.
+globalThis.document?.addEventListener('visibilitychange', () => { if (document.hidden) ctx?.suspend(); else ctx?.resume(); });

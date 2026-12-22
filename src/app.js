@@ -4,7 +4,7 @@ import { World, DT } from './world.js';
 import { solar, surprise } from './systems.js';
 import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
-import { play, sound } from './sound.js';
+import { play, sound, tune } from './sound.js';
 import { OPTIONS, bestLines, clean, limiter } from './settings.js';
 
 const $ = id => document.getElementById(id);
@@ -249,7 +249,7 @@ const toggle = (id, fn) => { $(id).onclick = () => { const on = $(id).getAttribu
 toggle('t-names', on => { names = on; });
 toggle('t-orbits', on => { view.showOrbits = on; });
 toggle('t-zone', on => { view.showZone = on; if (on) tip('Green is the comfy zone: just right for life!', 4000); });
-toggle('t-sound', on => { sound.on = on; if (!on) window.speechSynthesis?.cancel(); $('t-sound').querySelector('use').setAttribute('href', on ? '#i-sound' : '#i-mute'); });
+toggle('t-sound', on => { sound.on = on; tune(); if (!on) window.speechSynthesis?.cancel(); $('t-sound').querySelector('use').setAttribute('href', on ? '#i-sound' : '#i-mute'); });
 $('zin').onclick = () => { play('tap'); view.zoom(0.65); };
 $('zout').onclick = () => { play('tap'); view.zoom(1.5); };
 $('all').onclick = () => { play('tap'); closeCard(); view.lookAtAll(world); };
@@ -276,6 +276,7 @@ const apply = {
     await view.setReal(v === 'real');
     hint(); drawPics(); document.body.classList.toggle('real', view.real);
   },
+  music: v => { sound.music = v; tune(); },
   full: v => { if (v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
   lines: v => { view.setLines(v); if (!v) apply.full(true); }, // Auto means the best this screen can do
   fps: () => {}, // the loop reads it
@@ -308,7 +309,7 @@ document.addEventListener('fullscreenchange', () => change('full', Boolean(docum
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
 $('quit').onclick = () => window.close();
 $('settings-close').onclick = () => $('settings').close();
-hint(); view.setLines(settings.lines);
+hint(); view.setLines(settings.lines); apply.music(settings.music);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
   document.body.classList.add('real', 'loading');
   apply.style('real').finally(() => document.body.classList.remove('loading'));

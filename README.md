@@ -13,7 +13,7 @@ npm start
 - Drag a picture into space, or tap it and then tap in space
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom
-- Settings (the gear): cartoon or realistic style (picture and buttons), window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
+- Settings (the gear): cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 25 things to make happen, with hints
 
 ## Build
@@ -46,4 +46,4 @@ Squeezed so it fits a screen and a child's patience:
 
 ## Code
 
-`catalog.js` things and facts · `physics.js` gravity and orbits · `world.js` rules and events · `systems.js` solar system and random generator · `shaders.js` cartoon and realistic shading · `view.js` drawing · `app.js` buttons · `settings.js` choices · `sound.js` sounds
+`catalog.js` things and facts · `physics.js` gravity and orbits · `world.js` rules and events · `systems.js` solar system and random generator · `shaders.js` cartoon and realistic shading · `view.js` drawing · `app.js` buttons · `settings.js` choices · `sound.js` sounds · `music.js` the background tune

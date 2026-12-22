@@ -2,6 +2,7 @@
 /** id: [title, [value, button text], ...]. The first choice is the default. */
 export const OPTIONS = {
   style: ['Picture style', ['cartoon', 'Cartoon'], ['real', 'Realistic']],
+  music: ['Music', [true, 'On'], [false, 'Off']],
   full: ['Screen', [false, 'Window'], [true, 'Full screen']],
   lines: ['Resolution', [0, 'Auto'], [480, '480p'], [600, '600p'], [720, '720p'], [768, '768p'], [900, '900p'],
     [1080, '1080p'], [1200, '1200p'], [1440, '1440p'], [1600, '1600p'], [2160, '4K'], [2880, '5K']],
