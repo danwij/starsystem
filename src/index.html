@@ -8,7 +8,7 @@
   <script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }</script>
   <script type="module" src="app.js"></script>
 </head>
-<body class="in-menu">
+<body class="in-menu loading">
   <canvas id="space" aria-label="Space. Drag to look around, drag with the right mouse button to move around, scroll to zoom, tap something to visit it."></canvas>
   <div id="labels" aria-hidden="true"></div>
   <div id="words" aria-hidden="true"></div>
@@ -52,7 +52,7 @@
 
   <section id="card" class="panel game" hidden aria-label="About this">
     <button id="card-close" class="round small" aria-label="Close"><svg><use href="#i-close"/></svg></button>
-    <img id="card-pic" alt="">
+    <canvas id="card-pic"></canvas>
     <h2 id="card-name"></h2>
     <p id="card-kind"></p>
     <p id="card-fact"></p>
@@ -85,17 +85,17 @@
   </section>
 
   <p id="tip" class="game" hidden></p>
-  <div id="toast" class="panel" hidden><img alt=""><div><small>New sticker!</small><b></b><span></span></div></div>
-  <img id="ghost" alt="" hidden>
+  <div id="toast" class="panel" hidden><canvas></canvas><div><small>New sticker!</small><b></b><span></span></div></div>
+  <canvas id="ghost" hidden></canvas>
   <div id="aim" class="game" hidden></div>
 
   <main id="menu">
     <h1>Star Playground</h1>
     <p id="loading" role="status">Getting space ready...</p>
     <div class="choices">
-      <button id="go-solar"><img alt=""><b>Our Solar System</b></button>
-      <button id="go-random"><img alt=""><b>Surprise Me!</b></button>
-      <button id="go-empty"><img alt=""><b>Empty Space</b></button>
+      <button id="go-solar"><canvas></canvas><b>Our Solar System</b></button>
+      <button id="go-random"><canvas></canvas><b>Surprise Me!</b></button>
+      <button id="go-empty"><canvas></canvas><b>Empty Space</b></button>
     </div>
     <div class="below">
       <button id="go-back" hidden><svg><use href="#i-play"/></svg>Keep playing</button>

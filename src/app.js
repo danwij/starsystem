@@ -10,14 +10,19 @@ import { OPTIONS, bestLines, clean, limiter } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('space');
+const web = !navigator.userAgent.includes('Electron');
+if (web) { // making the shaders freezes the page for a while, so first let it show "Getting space ready..."
+  await document.fonts.load('24px Grandstander').catch(() => {});
+  await new Promise(r => setTimeout(r, 50));
+}
 const view = new View(canvas);
 const world = new World(onEvent);
 let speed = 1, armed = null, aim = null, card = null, follow = null, names = true, started = false;
 
 // ---------------------------------------------------------------- pictures for buttons and stickers
 const pics = {}, picSets = {};
-/** Shows picture `id` in an <img>, and keeps showing the right one when the style changes. */
-const setPic = (img, id) => { img.dataset.pic = id; img.src = pics[id]; };
+/** Shows picture `id` in a <canvas>, and keeps showing the right one when the style changes. Not in an <img>: browsers with strict privacy scramble what is read from a canvas. */
+const setPic = (cv, id) => { cv.dataset.pic = id; cv.width = cv.height = 176; cv.getContext('2d').drawImage(pics[id], 0, 0); };
 /** Comic burst (or a soft glow, in the realistic style) with the things involved drawn on top. */
 function burstPic({ c, icon }) {
   const cv = document.createElement('canvas'), n = cv.width = cv.height = 176, g = cv.getContext('2d');
@@ -32,25 +37,25 @@ function burstPic({ c, icon }) {
   }
   const s = icon.length > 1 ? 88 : 116;
   icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], k * 52 - s / 2, k * 18 - s / 2, s, s); });
-  return cv.toDataURL();
+  return cv;
 }
 function groupPic(icon) {
   const cv = document.createElement('canvas'), g = cv.getContext('2d'), s = icon.length > 2 ? 92 : 112; cv.width = cv.height = 176;
   icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], 88 + k * 54 - s / 2, 88 + (i % 2 ? 22 : -12) - s / 2, s, s); });
-  return cv.toDataURL();
+  return cv;
 }
 function starsPic() {
   const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 176; g.fillStyle = '#fbf1d9';
   for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 12 + i * 2.6; g.beginPath(); g.arc(88 + Math.cos(a) * r, 88 + Math.sin(a) * r, (1.5 + (i * 7 % 4)) * (view.real ? 0.45 : 1), 0, 7); g.fill(); }
-  return c.toDataURL();
+  return c;
 }
 /** Makes all pictures in the style the view has now. */
 function drawPics() {
   Object.assign(pics, picSets[view.real] ||= {
-    ...Object.fromEntries(Object.entries({ ...KINDS, ...SECRETS, ...SHOTS }).map(([id, k]) => [id, view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon))])),
+    ...Object.fromEntries(Object.entries({ ...KINDS, ...SECRETS, ...SHOTS }).map(([id, k]) => [id, view.thumbs[id] ?? (k.c ? burstPic(k) : groupPic(k.icon))])),
     '#random': groupPic(['blue', 'eyeball', 'nursery']), '#empty': starsPic(),
   });
-  for (const i of document.querySelectorAll('img[data-pic]')) i.src = pics[i.dataset.pic];
+  for (const c of document.querySelectorAll('canvas[data-pic]')) setPic(c, c.dataset.pic);
 }
 drawPics();
 
@@ -68,8 +73,8 @@ function sticker(id) {
 }
 function openAlbum() {
   const fill = (el, ids) => el.replaceChildren(...ids.map(id => {
-    const f = document.createElement('figure'), i = new Image(), c = document.createElement('figcaption'), got = album.has(id);
-    setPic(i, id); i.alt = ''; f.className = got ? '' : 'todo';
+    const f = document.createElement('figure'), i = document.createElement('canvas'), c = document.createElement('figcaption'), got = album.has(id);
+    setPic(i, id); f.className = got ? '' : 'todo';
     c.textContent = got || KINDS[id] ? info(id).name : info(id).hint;
     f.append(i, c); return f;
   }));
@@ -84,7 +89,7 @@ function nextToast() {
   toasting = Boolean(id); t.hidden = true;
   if (!id) return;
   const [b, span] = [t.querySelector('b'), t.querySelector('span')];
-  setPic(t.querySelector('img'), id); b.textContent = info(id).name; span.textContent = info(id).fact;
+  setPic(t.querySelector('canvas'), id); b.textContent = info(id).name; span.textContent = info(id).fact;
   $('live').textContent = `New sticker: ${info(id).name} ${info(id).fact}`;
   t.hidden = false; play('sticker');
   setTimeout(nextToast, 7000);
@@ -185,8 +190,8 @@ function showTab(tab) {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   $('launch').hidden = tab !== 'shoot';
   $('items').replaceChildren(...Object.entries(tab === 'shoot' ? SHOTS : KINDS).filter(([, k]) => tab === 'shoot' || k.tab === tab).map(([id, k]) => {
-    const b = document.createElement('button'), i = new Image();
-    setPic(i, id); i.alt = ''; i.draggable = false; b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
+    const b = document.createElement('button'), i = document.createElement('canvas');
+    setPic(i, id); b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
     return b;
   }));
   $('items').scrollLeft = 0;
@@ -217,7 +222,7 @@ addEventListener('pointermove', e => {
   if (!carry) return;
   if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) > 10) carry.moved = true;
   if (!carry.moved) return;
-  const g = $('ghost'); g.hidden = false; g.src = pics[carry.id]; g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  const g = $('ghost'); g.hidden = false; setPic(g, carry.id); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
 });
 addEventListener('pointerup', e => {
   if (!carry) return;
@@ -341,13 +346,13 @@ $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) =
 document.addEventListener('fullscreenchange', () => change('full', Boolean(document.fullscreenElement)));
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
 $('quit').onclick = () => window.close();
-if (!navigator.userAgent.includes('Electron')) { $('quit').hidden = true; settings.full = false; } // web version: a page cannot close its tab, or go full screen before a click
+if (web) { $('quit').hidden = true; settings.full = false; } // web version: a page cannot close its tab, or go full screen before a click
 $('settings-close').onclick = () => $('settings').close();
 hint(); view.setLines(settings.lines); apply.music(settings.music);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
-  document.body.classList.add('real', 'loading');
+  document.body.classList.add('real');
   apply.style('real').finally(() => document.body.classList.remove('loading'));
-}
+} else document.body.classList.remove('loading');
 
 // ---------------------------------------------------------------- start screen
 function begin(fill) {
@@ -364,7 +369,7 @@ $('go-random').onclick = () => begin(surprise);
 $('go-empty').onclick = () => begin(null);
 $('home').onclick = () => { play('tap'); closeCard(); arm(null); document.body.classList.add('in-menu'); $('go-back').hidden = !started; };
 $('go-back').onclick = () => { play('tap'); document.body.classList.remove('in-menu'); };
-for (const [id, pic] of [['go-solar', 'ringed'], ['go-random', '#random'], ['go-empty', '#empty']]) setPic($(id).querySelector('img'), pic);
+for (const [id, pic] of [['go-solar', 'ringed'], ['go-random', '#random'], ['go-empty', '#empty']]) setPic($(id).querySelector('canvas'), pic);
 
 // ---------------------------------------------------------------- names next to things
 const labels = [];

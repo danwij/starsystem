@@ -35,7 +35,6 @@ button:focus-visible { outline: 4px solid var(--sea); outline-offset: 3px; }
 button[aria-pressed=true] { background: var(--sun); }
 button.hot { background: var(--coral); }
 svg { width: 30px; height: 30px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; display: block; }
-img { -webkit-user-drag: none; }
 ::-webkit-scrollbar { width: 20px; height: 18px; }
 ::-webkit-scrollbar-track { margin: 24px; }
 /* the see-through border keeps the bar clear of the edge */
@@ -75,8 +74,8 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #items button { flex: 0 0 122px; padding: 6px 4px 8px; border-color: transparent; box-shadow: none; background: none; display: grid; justify-items: center; align-content: start; gap: 4px; font-size: 16px; line-height: 1.1; touch-action: pan-x; cursor: grab; }
 #items button:hover { background: var(--paper-2); }
 #items button[aria-pressed=true] { background: var(--sun); border-color: var(--ink); }
-#items img { width: 84px; height: 84px; border-radius: 50%; background: var(--pic); border: var(--line); transition: transform .15s; }
-#items button:hover img { transform: scale(1.06) rotate(-3deg); }
+#items canvas { width: 84px; height: 84px; border-radius: 50%; background: var(--pic); border: var(--line); transition: transform .15s; }
+#items button:hover canvas { transform: scale(1.06) rotate(-3deg); }
 #ghost { position: fixed; width: 92px; height: 92px; margin: -46px 0 0 -46px; pointer-events: none; z-index: 20; }
 #aim { position: fixed; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--coral); transform-origin: 0 50%; pointer-events: none; }
 #aim::after { content: ''; position: absolute; right: -8px; top: -11px; border: 14px solid transparent; border-left: 22px solid var(--coral); border-right: 0; }
@@ -98,7 +97,7 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #words span { position: fixed; font-weight: 900; font-size: clamp(44px, 8vw, 104px); color: var(--c); -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; pointer-events: none; translate: -50% -50%; animation: word 1.3s cubic-bezier(.2, .9, .3, 1) both; }
 @keyframes word { 0% { scale: .2; rotate: -14deg; opacity: 0 } 18% { scale: 1; rotate: -6deg; opacity: 1 } 75% { scale: 1.05; rotate: -6deg; opacity: 1 } 100% { scale: 1.1; rotate: -6deg; opacity: 0 } }
 #toast { position: fixed; top: 18px; left: 50%; translate: -50% 0; display: flex; align-items: center; gap: 14px; padding: 10px 26px 10px 12px; max-width: 560px; z-index: 5; animation: toast .45s cubic-bezier(.2, .9, .3, 1); }
-#toast img { width: 92px; height: 92px; flex: none; }
+#toast canvas { width: 92px; height: 92px; flex: none; }
 #toast small { display: block; color: var(--soft); font-size: 16px; }
 #toast b { display: block; font-size: 26px; font-weight: 800; line-height: 1.1; }
 @keyframes toast { from { transform: translateY(-140%) } }
@@ -109,9 +108,9 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 .choices { display: flex; gap: 26px; flex-wrap: wrap; justify-content: center; }
 .choices button { width: clamp(190px, 21vw, 270px); padding: 18px 14px 16px; border-radius: 34px; border-width: 4px; box-shadow: 0 8px 0 var(--ink); display: grid; justify-items: center; gap: 12px; font-size: 25px; line-height: 1.1; }
 .choices button:active { transform: translateY(8px); box-shadow: 0 0 0 var(--ink); }
-.choices img { width: 82%; aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--ink); background: var(--pic); }
-.choices button:hover img { rotate: 6deg; }
-.choices img { transition: rotate .25s; }
+.choices canvas { width: 82%; aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--ink); background: var(--pic); }
+.choices button:hover canvas { rotate: 6deg; }
+.choices canvas { transition: rotate .25s; }
 .below { display: flex; gap: 18px; }
 .below button { display: flex; align-items: center; gap: 10px; font-size: 24px; padding: 12px 26px 10px; }
 #go-back { background: var(--sun); }
@@ -129,8 +128,8 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
 #album-close, #settings-close { position: sticky; float: right; top: 0; z-index: 1; }
 .stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(136px, 1fr)); gap: 16px 12px; }
 .stickers figure { text-align: center; font-size: 16px; line-height: 1.15; }
-.stickers img { width: 92px; height: 92px; display: block; margin: 0 auto 6px; }
-.stickers .todo img { filter: brightness(0) opacity(.2); }
+.stickers canvas { width: 92px; height: 92px; display: block; margin: 0 auto 6px; }
+.stickers .todo canvas { filter: brightness(0) opacity(.2); }
 .stickers .todo { color: var(--soft); font-weight: 500; }
 
 /* ---- settings ---- */
@@ -158,7 +157,7 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
   #launch { flex-basis: 230px; padding-top: 8px; }
   #launch b { font-size: 18px; }
   #items button { flex-basis: 98px; font-size: 14px; }
-  #items img { width: 62px; height: 62px; }
+  #items canvas { width: 62px; height: 62px; }
   .bar.side { bottom: 252px; }
   #tip { bottom: 206px; }
   .round { width: 50px; height: 50px; }
@@ -204,7 +203,7 @@ body.real {
 .real #tabs button { border-radius: 10px 10px 0 0; }
 .real #tabs button[data-tab=boom]:not([aria-pressed=true]) { background: rgb(110 42 28 / .88); }
 .real #tabs button[aria-pressed=true] { background: var(--paper); color: var(--sun); border: var(--line); border-bottom: 0; margin-bottom: 0; }
-.real #items button:hover img, .real .choices button:hover img { transform: scale(1.05); rotate: none; }
+.real #items button:hover canvas, .real .choices button:hover canvas { transform: scale(1.05); rotate: none; }
 .real #items button[aria-pressed=true] { border-color: transparent; }
 .real #tip { background: var(--paper); color: var(--ink); border: var(--line); }
 .real #labels span { color: #e9ebee; font-size: 15px; font-weight: 500; text-shadow: 0 0 4px #000, 0 1px 2px #000; }
@@ -212,9 +211,9 @@ body.real {
 @keyframes word-real { 0% { opacity: 0; scale: .92 } 15%, 65% { opacity: 1 } 100% { opacity: 0; scale: 1.08 } }
 .real #menu h1 { font-weight: 300; letter-spacing: 0; color: #f6f1e6; -webkit-text-stroke: 0; text-shadow: 0 2px 30px #000; }
 .real .choices button { border: var(--line); border-radius: 18px; box-shadow: none; }
-.real .choices img { border: var(--line); }
+.real .choices canvas { border: var(--line); }
 .real #options .best::after { background: #fff; border: 0; width: 21px; height: 21px; top: -8px; }
-.real .stickers .todo img { filter: brightness(0) invert(1) opacity(.16); }
+.real .stickers .todo canvas { filter: brightness(0) invert(1) opacity(.16); }
 
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { transition: none !important; }

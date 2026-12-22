@@ -137,7 +137,7 @@ export class View {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.thumbs = this.drawThumbs(); this.allThumbs = { false: this.thumbs };
+    this.kept = []; this.thumbs = this.drawThumbs(); this.allThumbs = { false: this.thumbs };
 
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(45, 1, 0.5, 5000);
@@ -241,7 +241,7 @@ export class View {
       this.r.setClearColor(0, 0); this.r.render(scene, cam);
       const c = document.createElement('canvas'); c.width = c.height = size;
       c.getContext('2d').drawImage(this.r.domElement, 0, 0); // same tick, so the picture is still there
-      out[id] = c; scene.remove(g); dispose(g);
+      out[id] = c; scene.remove(g); this.kept.push(g); // not disposed: then its shaders would have to be made again, which takes Firefox most of a minute
     }
     G.uLN.value = 0;
     return out;
