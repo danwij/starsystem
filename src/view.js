@@ -193,16 +193,27 @@ export class View {
     return this.r.compileAsync(all, this.cam);
   }
 
-  /** How many lines of pixels to draw, whatever the size of the window. 0: match the screen, and draw less if it gets slow. */
+  /** How many lines of pixels to draw, whatever the size of the window. 0 (Auto): all the screen has, or fewer while the computer is too slow. */
   setLines(lines) {
-    this.lines3d = lines; this.slow = 0;
-    this.quality = Math.min(devicePixelRatio, 2);
+    this.lines3d = lines;
+    this.scale = 1; this.slow = 0; this.calm = 0; this.patience = 5;
     this.resize();
+  }
+
+  /** Auto: sharper or coarser, depending on how smoothly the game runs. */
+  adapt(real) {
+    this.slow = this.slow * 0.97 + (real > 0.045 ? 0.03 : 0);
+    this.calm = this.slow < 0.1 && real < 0.036 ? this.calm + real : 0;
+    const least = Math.min(1, 0.7 / devicePixelRatio);
+    if (this.slow > 0.7 && this.scale > least) { this.scale = Math.max(least, this.scale * 0.75); this.patience *= 2; } // wait longer before each new try
+    else if (this.calm > this.patience && this.scale < 1) this.scale = Math.min(1, this.scale / 0.75);
+    else return;
+    this.slow = this.calm = 0; this.resize();
   }
 
   resize() {
     const w = innerWidth, h = innerHeight;
-    if (this.lines3d) this.quality = this.lines3d / h;
+    this.quality = Math.min(this.lines3d ? (this.lines3d + 0.01) / h : devicePixelRatio * this.scale, this.r.capabilities.maxTextureSize / Math.max(w, h)); // + 0.01: three.js rounds down. Older graphics cards have a limit.
     this.r.setPixelRatio(this.quality); this.r.setSize(w, h);
     this.r.getDrawingBufferSize(G.uRes.value);
     // Picture and depth are rebuilt together: resizing them in place leaves them out of step and draws nothing.
@@ -347,9 +358,7 @@ export class View {
   }
 
   frame(w, real, dt, follow) {
-    // Slow computer? Draw fewer pixels. (Before drawing: resizing wipes the canvas.)
-    this.slow = this.slow * 0.97 + (real > 0.045 ? 0.03 : 0);
-    if (!this.lines3d && this.slow > 0.7 && this.quality > 0.7) { this.quality = Math.max(0.7, this.quality * 0.75); this.slow = 0; this.resize(); }
+    if (!this.lines3d) this.adapt(real); // before drawing: resizing wipes the canvas
 
     const t = G.uTime.value += dt || real * 0.15, cam = this.cam;
     // lights and shadow casters

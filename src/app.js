@@ -5,7 +5,7 @@ import { solar, surprise } from './systems.js';
 import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
 import { play, sound } from './sound.js';
-import { OPTIONS, clean, limiter } from './settings.js';
+import { OPTIONS, bestLines, clean, limiter } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('space');
@@ -265,7 +265,9 @@ addEventListener('keydown', e => {
 });
 
 // ---------------------------------------------------------------- settings
-const settings = clean((() => { try { return JSON.parse(localStorage.getItem('settings')); } catch { return null; } })());
+const stored = (() => { try { return JSON.parse(localStorage.getItem('settings')); } catch { return null; } })();
+const bestHere = () => bestLines(Math.round(screen.height * devicePixelRatio)); // asked every time: the window may move to another screen
+const settings = clean(stored ?? { full: true }); // a first start is Auto, in full screen
 const hint = (text = 'Game too slow? Pick a smaller resolution.') => { $('hint').textContent = text; };
 const apply = {
   style: async v => {
@@ -273,11 +275,18 @@ const apply = {
     await view.setReal(v === 'real');
     hint(); drawPics(); document.body.classList.toggle('real', view.real);
   },
-  full: v => { if (v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => showSettings()); },
-  lines: v => view.setLines(v),
+  full: v => { if (v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
+  lines: v => { view.setLines(v); if (!v) apply.full(true); }, // Auto means the best this screen can do
   fps: () => {}, // the loop reads it
 };
-function showSettings() { for (const b of $('options').querySelectorAll('button')) b.setAttribute('aria-pressed', settings[b.dataset.id] === OPTIONS[b.dataset.id][b.dataset.n][0]); }
+function showSettings() {
+  const best = bestHere();
+  for (const b of $('options').querySelectorAll('button')) {
+    const { id, n } = b.dataset, [v, text] = OPTIONS[id][n], star = id === 'lines' && v === best;
+    b.setAttribute('aria-pressed', settings[id] === v);
+    b.classList.toggle('best', star); b.title = star ? `${text}: best for your screen` : '';
+  }
+}
 function change(id, v) {
   settings[id] = v; showSettings();
   try { localStorage.setItem('settings', JSON.stringify(settings)); } catch { /* the choice just will not be remembered */ }
@@ -285,6 +294,7 @@ function change(id, v) {
 $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) => {
   const g = document.createElement('div'), h = document.createElement('h3');
   g.setAttribute('role', 'group'); g.setAttribute('aria-labelledby', h.id = `o-${id}`); h.textContent = title;
+  if (id === 'lines') h.append(Object.assign(document.createElement('small'), { textContent: '\u2605 best for your screen' }));
   g.append(h, ...choices.map(([v, text], i) => {
     const b = document.createElement('button'); b.textContent = text; b.dataset.id = id; b.dataset.n = i + 1;
     b.onclick = () => { play('tap'); change(id, v); apply[id](v); };
@@ -295,8 +305,9 @@ $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) =
 // Esc leaves full screen without asking us, so follow what really happened.
 document.addEventListener('fullscreenchange', () => change('full', Boolean(document.fullscreenElement)));
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
+$('quit').onclick = () => window.close();
 $('settings-close').onclick = () => $('settings').close();
-hint(); apply.lines(settings.lines);
+hint(); view.setLines(settings.lines);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
   document.body.classList.add('real', 'loading');
   apply.style('real').finally(() => document.body.classList.remove('loading'));

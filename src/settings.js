@@ -3,7 +3,8 @@
 export const OPTIONS = {
   style: ['Picture style', ['cartoon', 'Cartoon'], ['real', 'Realistic']],
   full: ['Screen', [false, 'Window'], [true, 'Full screen']],
-  lines: ['Resolution', [0, 'Auto'], [720, '720p'], [1080, '1080p'], [1440, '1440p'], [2160, '4K']],
+  lines: ['Resolution', [0, 'Auto'], [480, '480p'], [600, '600p'], [720, '720p'], [768, '768p'], [900, '900p'],
+    [1080, '1080p'], [1200, '1200p'], [1440, '1440p'], [1600, '1600p'], [2160, '4K'], [2880, '5K']],
   fps: ['Frame rate limit', [0, 'No limit'], [30, '30'], [60, '60'], [120, '120'], [144, '144']],
 };
 
@@ -11,6 +12,11 @@ export const OPTIONS = {
 export function clean(saved) {
   return Object.fromEntries(Object.entries(OPTIONS).map(([id, [, ...choices]]) =>
     [id, (choices.find(([v]) => v === saved?.[id]) || choices[0])[0]]));
+}
+
+/** The resolution closest to a screen that is `height` pixels high. */
+export function bestLines(height) {
+  return OPTIONS.lines.slice(2).map(([v]) => v).reduce((a, b) => (Math.abs(b - height) < Math.abs(a - height) ? b : a));
 }
 
 /** Returns a function that says whether it is time to draw again, keeping the average at or below `fps` (0 = always). */

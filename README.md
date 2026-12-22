@@ -13,7 +13,7 @@ npm start
 - Drag a picture into space, or tap it and then tap in space
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, scroll or use + / − to zoom
-- Settings (the gear): cartoon or realistic style (picture and buttons), window or full screen, resolution, frame rate limit
+- Settings (the gear): cartoon or realistic style (picture and buttons), window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 25 things to make happen, with hints
 
 ## Build

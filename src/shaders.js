@@ -402,10 +402,10 @@ alpha < 1 || real ? { transparent: true, depthWrite: false, premultipliedAlpha: 
 
 // ---------------------------------------------------------------- orbit paths and the comfy zone
 export const orbitMat = () => mat(/* glsl */`
-uniform vec3 uCen,uP,uQ; uniform vec2 uRes; uniform float uE; attribute vec2 aT; varying float vF;
+uniform vec3 uCen,uP,uQ; uniform vec2 uRes; uniform float uE,uInk; attribute vec2 aT; varying float vF;
 vec4 at(float t){ return projectionMatrix*viewMatrix*vec4(uCen+uP*cos(t)+uQ*sin(t),1.); }
 void main(){ vec4 a=at(aT.x), b=at(aT.x+.02); vec2 d=(b.xy/b.w-a.xy/a.w)*uRes; vec2 n=normalize(vec2(-d.y,d.x)+1e-6);
-  a.xy+=n*aT.y*1.6*2./uRes*a.w; vF=fract((uE-aT.x)/6.2832); gl_Position=a; }`, /* glsl */`
+  a.xy+=n*aT.y*uInk*.615*2./uRes*a.w; vF=fract((uE-aT.x)/6.2832); gl_Position=a; }`, /* glsl */`
 uniform vec3 uCol; varying float vF; void main(){ gl_FragColor=vec4(uCol,vF<.12?.85:vF<.35?.5:.24); }`,
 { uCen: u(new THREE.Vector3()), uP: u(new THREE.Vector3()), uQ: u(new THREE.Vector3()), uE: u(0), uCol: u(new THREE.Color('#bfe6f2')) },
 { transparent: true, depthWrite: false, side: THREE.DoubleSide });
