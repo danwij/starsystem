@@ -24,6 +24,11 @@ npm start
 | --- | --- |
 | `npm run build:win` | Windows installer, and a `.zip` that runs without installing |
 | `npm run build:linux` | Linux `.AppImage` and `.tar.gz`. Run it on Linux |
+| `npm run build:mac` | Mac `.dmg` for Intel and Apple Silicon. Run it on a Mac |
+
+Runs on Windows 10 or newer, macOS 13 (Ventura) or newer, and Linux versions that still get updates.
+
+No Mac? On GitHub, go to *Actions*, *Mac build*, *Run workflow*, and download the `.dmg` from the finished run.
 
 On Windows with Docker Desktop, this makes the Linux files too (PowerShell):
 
@@ -31,7 +36,7 @@ On Windows with Docker Desktop, this makes the Linux files too (PowerShell):
 docker run --rm -v "${PWD}:/p" node:24-slim sh -c "mkdir /w && cd /p && cp -r package.json package-lock.json main.js src build /w && cd /w && npm ci && npm run build:linux && mkdir -p /p/dist && cp dist/*.AppImage dist/*.tar.gz /p/dist"
 ```
 
-The builds are not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*.
+The builds are not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*. A Mac blocks the game the first time: go to *System Settings*, *Privacy & Security* and choose *Open Anyway*.
 
 `npm test` checks the physics and that every phenomenon can be triggered.
 

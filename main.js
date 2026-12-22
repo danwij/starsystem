@@ -5,7 +5,8 @@ import path from 'node:path';
 app.commandLine.appendSwitch('enable-speech-dispatcher'); // "Read to me" on Linux
 
 app.whenReady().then(() => {
-  Menu.setApplicationMenu(null); // no Ctrl+R or Ctrl+W by accident
+  // No Ctrl+R or Ctrl+W by accident. A Mac needs its app menu for Cmd+Q.
+  Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }]) : null);
   const win = new BrowserWindow({ width: 1280, height: 820, minWidth: 820, minHeight: 600, backgroundColor: '#0b2233', title: 'Star Playground', show: false });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
