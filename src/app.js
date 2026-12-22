@@ -1,0 +1,306 @@
+// Glue: buttons and fingers on one side, the world and its picture on the other.
+import { KINDS, SECRETS, TABS, info } from './catalog.js';
+import { World, DT } from './world.js';
+import { solar, surprise } from './systems.js';
+import { orbit, parentOf } from './physics.js';
+import { View } from './view.js';
+import { play, sound } from './sound.js';
+
+const $ = id => document.getElementById(id);
+const canvas = $('space');
+const view = new View(canvas);
+const world = new World(onEvent);
+let speed = 1, armed = null, card = null, follow = null, names = true, started = false;
+
+// ---------------------------------------------------------------- pictures for buttons and stickers
+const pics = {};
+/** Comic burst with the things involved drawn on top. */
+function burstPic({ c, icon }) {
+  const cv = document.createElement('canvas'), n = cv.width = cv.height = 176, g = cv.getContext('2d');
+  g.translate(n / 2, n / 2); g.beginPath();
+  for (let i = 0; i < 24; i++) { const r = i % 2 ? 56 : 80 + 5 * Math.sin(i * 7), a = i / 24 * 6.283; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+  g.closePath(); g.fillStyle = c; g.strokeStyle = '#0a1722'; g.lineWidth = 7; g.lineJoin = 'round'; g.fill(); g.stroke();
+  const s = icon.length > 1 ? 88 : 116;
+  icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], k * 52 - s / 2, k * 18 - s / 2, s, s); });
+  return cv.toDataURL();
+}
+function groupPic(icon) {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), s = icon.length > 2 ? 92 : 112; cv.width = cv.height = 176;
+  icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], 88 + k * 54 - s / 2, 88 + (i % 2 ? 22 : -12) - s / 2, s, s); });
+  return cv.toDataURL();
+}
+for (const [id, k] of Object.entries({ ...KINDS, ...SECRETS })) pics[id] = view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon));
+
+// ---------------------------------------------------------------- sticker book
+const album = new Set((() => { try { return JSON.parse(localStorage.getItem('stickers')) || []; } catch { return []; } })().filter(id => info(id)));
+const KIND_STICKERS = Object.keys(KINDS).filter(id => KINDS[id].tab !== 'boom');
+const showCount = () => { $('count').textContent = album.size; };
+showCount();
+
+function sticker(id) {
+  if (album.has(id) || (KINDS[id] && !KIND_STICKERS.includes(id))) return false;
+  album.add(id); showCount();
+  try { localStorage.setItem('stickers', JSON.stringify([...album])); } catch { /* the book just will not be remembered */ }
+  return true;
+}
+function openAlbum() {
+  const fill = (el, ids) => el.replaceChildren(...ids.map(id => {
+    const f = document.createElement('figure'), i = new Image(), c = document.createElement('figcaption'), got = album.has(id);
+    i.src = pics[id]; i.alt = ''; f.className = got ? '' : 'todo';
+    c.textContent = got || KINDS[id] ? info(id).name : info(id).hint;
+    f.append(i, c); return f;
+  }));
+  fill($('album-secrets'), Object.keys(SECRETS)); fill($('album-kinds'), KIND_STICKERS);
+  $('album').showModal(); $('album').scrollTop = 0;
+}
+const toasts = [];
+let toasting = false;
+function toast(id) { toasts.push(id); if (!toasting) nextToast(); }
+function nextToast() {
+  const id = toasts.shift(), t = $('toast');
+  toasting = Boolean(id); t.hidden = true;
+  if (!id) return;
+  const [b, span] = [t.querySelector('b'), t.querySelector('span')];
+  t.querySelector('img').src = pics[id]; b.textContent = info(id).name; span.textContent = info(id).fact;
+  $('live').textContent = `New sticker: ${info(id).name} ${info(id).fact}`;
+  t.hidden = false; play('sticker');
+  setTimeout(nextToast, 7000);
+}
+
+// ---------------------------------------------------------------- what the world tells us
+const WORDS = {
+  supernova: ['KABOOM!', '#ff8a3d', 'big'], hypernova: ['ZZZAP!', '#c9a8ff', 'big'], whitenova: ['KA-BLAM!', '#c4ecff', 'big'], kilonova: ['BLING!', '#ffd23f', 'gold'],
+  nova: ['POP!', '#8fe0ff', 'mid'], waves: ['WOBBLE!', '#6fd3ff', 'waves'], shred: ['SLURP!', '#ff9a7a', 'slurp'], gulp: ['GULP!', '#ffb03a', 'gulp'], hug: ['SMOOSH!', '#ffe27a', 'mid'],
+  bonk: ['BONK!', '#ffb35c', 'small'], crash: ['CRASH!', '#ff9d5c', 'big'], ring: ['CRUMBLE!', '#d9e07a', 'mid'], jump: ['ZOOP!', '#48d6b4', 'whoosh'], flare: ['FWOOSH!', '#ffd84d', 'whoosh'],
+  radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
+};
+let lastWord = 0;
+function onEvent(type, d) {
+  if (type === 'found') { if (!document.body.classList.contains('in-menu') && sticker(d.id)) toast(d.id); return; }
+  if (type === 'full') return tip('Space is full! Take something away first.', 3500);
+  if (type === 'changed') { if (card?.b === d) showCard(d.kind, d, Boolean(follow)); return; }
+  if (type === 'lost') return;
+  view.event(type, d);
+  const w = WORDS[type]; if (!w || document.body.classList.contains('in-menu')) return;
+  const now = performance.now(), b = d.b || d, big = ['big', 'gold', 'waves'].includes(w[2]);
+  if (!big && now - lastWord < 450) return;
+  lastWord = now; play(w[2]);
+  const s = view.screen(b); if (!s.on) return;
+  const el = document.createElement('span');
+  el.textContent = w[0]; el.style.cssText = `--c:${w[1]};left:${Math.max(160, Math.min(innerWidth - 160, s.x))}px;top:${Math.max(90, s.y - 60)}px;${big ? '' : 'font-size:44px;'}`;
+  el.onanimationend = () => el.remove(); $('words').replaceChildren(el);
+}
+
+// ---------------------------------------------------------------- the card about one thing
+const voices = () => window.speechSynthesis?.getVoices().filter(v => v.lang.startsWith('en')) || [];
+const showSpeak = () => { $('speak').hidden = !voices().length; };
+window.speechSynthesis?.addEventListener('voiceschanged', showSpeak); showSpeak();
+
+function showCard(id, b, go) {
+  const k = info(id);
+  card = { id, b }; follow = go && b && b.group !== 'sky' ? b : null;
+  $('card-pic').src = pics[id];
+  $('card-name').textContent = b?.name || k.name;
+  $('card-kind').textContent = b && b.name !== k.name ? k.name : ''; $('card-kind').hidden = !$('card-kind').textContent;
+  $('card-fact').textContent = (b?.kind === id && b.fact) || k.fact;
+  $('grow').hidden = !b || !world.canGrow(b);
+  $('flare').hidden = !(b?.group === 'star' || b?.kind === 'magnetar'); $('flare').textContent = b?.kind === 'magnetar' ? 'Tickle it!' : 'Burp fire!';
+  $('explode').hidden = !b || !world.canExplode(b); $('remove').hidden = !b;
+  $('card').hidden = false; $('card').scrollTop = 0;
+}
+function closeCard() { card = follow = null; $('card').hidden = true; window.speechSynthesis?.cancel(); }
+
+function visit(b) {
+  play('tap'); sticker(b.kind); showCard(b.kind, b, true);
+  if (follow) view.zoomTo = Math.min(300, Math.max(9, b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8)));
+}
+$('card-close').onclick = () => { play('tap'); closeCard(); };
+$('grow').onclick = () => { const { b } = card; play('tap'); world.grow(b); $('grow').hidden = !world.canGrow(b); $('explode').hidden = !world.canExplode(b); };
+$('flare').onclick = () => world.flare(card.b);
+$('explode').onclick = () => { world.boom(card.b); $('grow').hidden = $('explode').hidden = true; };
+$('remove').onclick = () => { const { b } = card; closeCard(); onEvent('burst', b); world.remove(b); if (b.pair) { const o = world.bodies.find(x => x.id === b.pair); if (o) world.remove(o); } };
+$('speak').onclick = () => {
+  speechSynthesis.cancel();
+  const s = new SpeechSynthesisUtterance(`${$('card-name').textContent}. ${$('card-fact').textContent}`);
+  s.voice = voices()[0]; s.lang = s.voice.lang; s.rate = 0.9; s.pitch = 1.1; speechSynthesis.speak(s);
+};
+
+// ---------------------------------------------------------------- tray
+let tipTimer;
+function tip(text, ms) { clearTimeout(tipTimer); $('tip').textContent = text || ''; $('tip').hidden = !text; if (ms) tipTimer = setTimeout(() => tip(), ms); }
+function arm(id) {
+  armed = id; document.body.classList.toggle('armed', !!id);
+  for (const b of $('items').children) b.setAttribute('aria-pressed', b.dataset.id === id);
+  tip(id && 'Now tap in space!');
+}
+function showTab(tab) {
+  arm(null);
+  for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  $('items').replaceChildren(...Object.entries(KINDS).filter(([, k]) => k.tab === tab).map(([id, k]) => {
+    const b = document.createElement('button'), i = new Image();
+    i.src = pics[id]; i.alt = ''; i.draggable = false; b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
+    return b;
+  }));
+  $('items').scrollLeft = 0;
+}
+$('tabs').append(...TABS.map(([id, name]) => { const b = document.createElement('button'); b.dataset.tab = id; b.textContent = name; b.onclick = () => { play('tap'); showTab(id); }; return b; }));
+showTab('stars');
+
+function placeAt(id, x, y) {
+  let b;
+  if (KINDS[id].group === 'sky') { const p = view.far(x, y); b = world.add(id, p.x, p.z, { y: p.y }); }
+  else { const p = view.floor(x, y); b = world.place(id, p.x, p.z); }
+  if (!b) return;
+  if (!armed) tip();
+  play('drop'); sticker(id); showCard(id, KINDS[id].recipe ? null : b, false);
+}
+
+let carry = null; // something on its way from the tray
+$('items').addEventListener('pointerdown', e => {
+  const el = e.target.closest('button'); if (!el || e.button) return;
+  carry = { id: el.dataset.id, x: e.clientX, y: e.clientY, moved: false };
+});
+$('items').addEventListener('click', e => { // keyboard: Enter puts it somewhere sensible
+  const el = e.target.closest('button'); if (!el || e.detail) return;
+  placeAt(el.dataset.id, innerWidth * (0.3 + Math.random() * 0.4), innerHeight * (0.25 + Math.random() * 0.3));
+});
+addEventListener('pointermove', e => {
+  if (!carry) return;
+  if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) > 10) carry.moved = true;
+  if (!carry.moved) return;
+  const g = $('ghost'); g.hidden = false; g.src = pics[carry.id]; g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+});
+addEventListener('pointerup', e => {
+  if (!carry) return;
+  const { id, moved } = carry; carry = null; $('ghost').hidden = true;
+  if (moved) { arm(null); if (document.elementFromPoint(e.clientX, e.clientY) === canvas) placeAt(id, e.clientX, e.clientY); }
+  else { play('tap'); arm(armed === id ? null : id); }
+});
+addEventListener('pointercancel', () => { carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = null; view.ctl.enabled = true; });
+
+// ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around
+let press = null, down = null;
+/** Everything that circles b, or circles something that circles b. */
+function familyOf(b) {
+  const top = o => { for (let i = 0; o && i < 4; i++) { if (o === b) return true; o = parentOf(o, world.bodies); } return false; };
+  return [...world.bodies, ...world.rocks].filter(o => o !== b && !o.fixed && (b.m ? top(o) : false));
+}
+canvas.addEventListener('pointerdown', e => {
+  down = { x: e.clientX, y: e.clientY };
+  if (e.button || armed || !e.isPrimary) return;
+  const b = view.pick(e.clientX, e.clientY, world.bodies);
+  if (b) { press = { b, family: [] }; view.ctl.enabled = false; }
+}, { capture: true });
+canvas.addEventListener('pointermove', e => {
+  if (!press) { canvas.style.cursor = !e.buttons && !armed && view.pick(e.clientX, e.clientY, world.bodies) ? 'pointer' : ''; return; }
+  const { b } = press;
+  if (!b.held) {
+    if (Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9) return;
+    b.held = true; follow = null; press.family = familyOf(b); canvas.setPointerCapture(e.pointerId);
+    for (const o of press.family) { o.vx -= b.vx; o.vy -= b.vy; o.vz -= b.vz; }
+    b.vx = b.vy = b.vz = 0;
+  }
+  const p = b.group === 'sky' ? view.far(e.clientX, e.clientY) : { y: b.y, ...view.floor(e.clientX, e.clientY, b.y) };
+  const dx = p.x - b.x, dy = p.y - b.y, dz = p.z - b.z;
+  for (const o of [b, ...press.family]) { o.x += dx; o.y += dy; o.z += dz; }
+});
+function letGo() {
+  const { b, family } = press;
+  b.held = false;
+  if (b.gone) return;
+  world.settle(b);
+  for (const o of family) { o.vx += b.vx; o.vy += b.vy; o.vz += b.vz; }
+  play('drop'); if (card?.b === b) follow = b.group === 'sky' ? null : b;
+}
+canvas.addEventListener('pointerup', e => {
+  const tapped = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9;
+  if (armed && tapped) placeAt(armed, e.clientX, e.clientY);
+  else if (press?.b.held) letGo();
+  else if (press && tapped && !press.b.gone) visit(press.b);
+  press = down = null; view.ctl.enabled = true;
+});
+canvas.addEventListener('wheel', () => { view.zoomTo = 0; }, { passive: true });
+
+// ---------------------------------------------------------------- buttons around the edge
+const toggle = (id, fn) => { $(id).onclick = () => { const on = $(id).getAttribute('aria-pressed') !== 'true'; $(id).setAttribute('aria-pressed', on); fn(on); play('tap'); }; };
+toggle('t-names', on => { names = on; });
+toggle('t-orbits', on => { view.showOrbits = on; });
+toggle('t-zone', on => { view.showZone = on; if (on) tip('Green is the comfy zone: just right for life!', 4000); });
+toggle('t-sound', on => { sound.on = on; if (!on) window.speechSynthesis?.cancel(); $('t-sound').querySelector('use').setAttribute('href', on ? '#i-sound' : '#i-mute'); });
+$('zin').onclick = () => { play('tap'); view.zoom(0.65); };
+$('zout').onclick = () => { play('tap'); view.zoom(1.5); };
+$('all').onclick = () => { play('tap'); closeCard(); view.lookAtAll(world); };
+$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
+$('book').onclick = () => { play('tap'); openAlbum(); };
+$('album-close').onclick = () => $('album').close();
+$('speed').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  speed = +b.dataset.speed; play('tap');
+  for (const x of $('speed').children) x.setAttribute('aria-pressed', x === b);
+};
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (armed) arm(null); else if (card) closeCard(); }
+  if (e.key === ' ' && e.target === document.body && !document.body.classList.contains('in-menu')) $('speed').children[speed ? 0 : 1].click();
+});
+
+// ---------------------------------------------------------------- start screen
+function begin(fill) {
+  closeCard(); arm(null); tip(); toasts.length = 0; $('toast').hidden = true;
+  view.clear(); world.clear(); // looks first, so nothing old flashes by
+  document.body.classList.remove('in-menu'); started = true; view.ctl.autoRotate = false;
+  const name = fill?.(world);
+  view.lookAtAll(world); play('drop');
+  if (fill === surprise) tip(`Welcome to ${name}!`, 4000);
+  if (!fill) tip('Drag a star up into space!', 6000);
+}
+$('go-solar').onclick = () => begin(solar);
+$('go-random').onclick = () => begin(surprise);
+$('go-empty').onclick = () => begin(null);
+$('home').onclick = () => { play('tap'); closeCard(); arm(null); document.body.classList.add('in-menu'); $('go-back').hidden = !started; };
+$('go-back').onclick = () => { play('tap'); document.body.classList.remove('in-menu'); };
+$('go-solar').querySelector('img').src = pics.ringed;
+$('go-random').querySelector('img').src = groupPic(['blue', 'eyeball', 'nursery']);
+$('go-empty').querySelector('img').src = (() => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 176; g.fillStyle = '#fbf1d9'; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 12 + i * 2.6; g.beginPath(); g.arc(88 + Math.cos(a) * r, 88 + Math.sin(a) * r, 1.5 + (i * 7 % 4), 0, 7); g.fill(); } return c.toDataURL(); })();
+
+// ---------------------------------------------------------------- names next to things
+const labels = [];
+function drawLabels() {
+  let n = 0;
+  const taken = [], first = { star: 0, hole: 0, dead: 0, planet: 1, moon: 2, rock: 3 };
+  if (names && !document.body.classList.contains('in-menu')) for (const b of [...world.bodies].sort((p, q) => first[p.group] - first[q.group])) {
+    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet') continue;
+    const s = view.screen(b); if (!s.on) continue;
+    const d = Math.hypot(b.x - view.cam.position.x, b.y - view.cam.position.y, b.z - view.cam.position.z);
+    if (b.group === 'moon' && d > 60) continue;
+    const r = (b.seen || b.size) / d * innerHeight / 0.828, y = s.y + r + 4, half = b.name.length * 5;
+    if (taken.some(t => Math.abs(t.x - s.x) < t.half + half && Math.abs(t.y - y) < 19)) continue; // no names on top of names
+    taken.push({ x: s.x, y, half });
+    const el = labels[n] ||= $('labels').appendChild(document.createElement('span')); n++;
+    if (el.textContent !== b.name) el.textContent = b.name;
+    el.hidden = false; el.style.transform = `translate(${s.x}px, ${y}px) translateX(-50%)`;
+  }
+  for (let i = n; i < labels.length; i++) labels[i].hidden = true;
+}
+
+// ---------------------------------------------------------------- go!
+addEventListener('resize', () => view.resize());
+addEventListener('contextmenu', e => e.preventDefault());
+solar(world); view.clear(); view.lookAtAll(world);
+view.ctl.autoRotate = true; view.ctl.autoRotateSpeed = 0.5;
+
+let last = performance.now(), saved = 0;
+function loop(now) {
+  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  saved += real * speed;
+  let steps = 0;
+  // Never fall behind for long: on a slow computer time simply runs slower.
+  while (saved >= DT && steps < 32) { world.update(DT); saved -= DT; steps++; }
+  if (steps === 32) saved = 0;
+  if (card?.b?.gone) closeCard();
+  view.frame(world, real, steps * DT, follow);
+  drawLabels();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.game = { world, view }; // handy in the developer console

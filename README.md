@@ -1,0 +1,48 @@
+# Star Playground
+
+A cel-shaded 3D star system sandbox for kids (about 7 and up). Drag stars, planets, black holes and explosions into space and watch real gravity do the rest.
+
+## Play
+
+```
+npm install
+npm start
+```
+
+- **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
+- Drag a picture into space, or tap it and then tap in space
+- Tap something to visit it and read (or hear) about it; drag it to move it
+- Drag empty space to look around, scroll or use + / − to zoom
+- The sticker book lists 25 things to make happen, with hints
+
+## Build
+
+| Command | Makes (in `dist/`) |
+| --- | --- |
+| `npm run build:win` | Windows installer, and a `.zip` that runs without installing |
+| `npm run build:linux` | Linux `.AppImage` and `.tar.gz`. Run it on Linux |
+
+On Windows with Docker Desktop, this makes the Linux files too (PowerShell):
+
+```
+docker run --rm -v "${PWD}:/p" node:24-slim sh -c "mkdir /w && cd /p && cp -r package.json package-lock.json main.js src build /w && cd /w && npm ci && npm run build:linux && mkdir -p /p/dist && cp dist/*.AppImage dist/*.tar.gz /p/dist"
+```
+
+The builds are not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*.
+
+`npm test` checks the physics and that every phenomenon can be triggered.
+
+## What is real and what is squeezed
+
+Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons.
+
+Squeezed so it fits a screen and a child's patience:
+
+- Sizes, distances and times are compressed. Planets are far too big for their orbits.
+- Planets pull harder than they should, so moons can orbit on screen; in return their pull stops at a set reach (`src/physics.js`).
+- Star ages, mass theft and inspirals take seconds instead of millions of years.
+- Wormholes are pure theory, and the game says so.
+
+## Code
+
+`catalog.js` things and facts · `physics.js` gravity and orbits · `world.js` rules and events · `systems.js` solar system and random generator · `shaders.js` cel shading · `view.js` drawing · `app.js` buttons · `sound.js` sounds

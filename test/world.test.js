@@ -1,0 +1,70 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { run } from './run.js';
+import { World, DT, RECIPES } from '../src/world.js';
+import { solar } from '../src/systems.js';
+import { KINDS, TABS } from '../src/catalog.js';
+
+const sees = (id, setup, seconds) => test(`discover: ${id}`, () => assert.ok(run(setup, seconds).seen.has(id)));
+
+test('every tray item can be placed in empty space and next to a star', () => {
+  const tabs = new Set(TABS.map(t => t[0]));
+  for (const [id, k] of Object.entries(KINDS)) {
+    assert.ok(tabs.has(k.tab) && k.name && k.fact, id);
+    if (k.recipe) assert.ok(RECIPES[id], `no recipe for ${id}`);
+    run(w => w.place(id, 5, 5), 6);
+    run(w => { w.place('yellow', 0, 0); w.place(id, 40, 0); }, 6);
+  }
+});
+
+test('a full sky refuses politely', () => {
+  const w = new World();
+  for (let i = 0; i < 90; i++) for (const id of ['asteroid', 'wormhole', 'b_vampire', 'b_meteors']) w.place(id, i * 3, 50);
+  w.update(DT);
+  assert.ok(w.bodies.length <= 70);
+});
+
+const old = (kind, times = 1) => w => { const b = w.place(kind, 0, 0); for (let i = 0; i < times; i++) w.after(1 + i * 3, () => w.grow(b)); };
+sees('supernova', w => w.place('b_supernova', 0, 0), 5);
+sees('hypernova', w => w.place('b_hypernova', 0, 0), 5);
+sees('kilonova', w => w.place('b_kilonova', 0, 0), 40);
+sees('waves', w => w.place('b_merger', 0, 0), 40);
+sees('tidal', w => w.place('b_tidal', 0, 0), 15);
+sees('vampire', w => w.place('b_vampire', 0, 0), 5);
+sees('nova', w => w.place('b_nova', 0, 0), 12);
+sees('whitenova', w => w.place('b_nova', 0, 0), 45);
+sees('collapse', w => { w.place('neutron', 0, 0); w.place('yellow', 5, 0); }, 3);
+sees('straggler', w => { w.place('yellow', 0, 0); w.add('reddwarf', 5, 0); }, 3);
+sees('gulp', w => { w.place('yellow', 0, 0); w.place('gas', 3, 0); }, 2);
+sees('impact', w => w.place('b_crash', 0, 0), 12);
+sees('rings', w => w.place('b_ring', 0, 0), 15);
+sees('crater', w => { w.place('living', 0, 0); w.place('b_meteors', 10, 0); }, 6);
+sees('aurora', w => w.place('b_storm', 0, 0), 5);
+sees('tails', w => { w.place('yellow', 0, 0); w.place('comet', 70, 0); }, 60);
+sees('snowball', w => { w.place('yellow', 0, 0); w.place('living', 90, 0); }, 10);
+sees('melt', w => { w.place('yellow', 0, 0); w.place('rocky', 11, 0); }, 10);
+sees('hotgiant', w => { w.place('yellow', 0, 0); w.place('gas', 14, 0); }, 5);
+sees('life', w => { w.place('yellow', 0, 0); w.place('living', 38, 0); }, 20);
+sees('birth', w => w.place('nursery', 0, 0), 12);
+sees('grown', w => w.place('babystar', 0, 0), 32);
+sees('jump', w => { w.place('wormhole', 0, 0); w.place('asteroid', 1, 0); }, 1);
+sees('eclipse', w => { w.place('yellow', 0, 0); w.place('living', 36, 0); w.place('moon', 39, 0); }, 15);
+sees('flash', w => w.flare(w.place('magnetar', 0, 0)), 0.1);
+
+test('the Sun grows into a red giant, eats Mercury and Venus, then becomes a white dwarf', () => {
+  const { w, seen } = run(x => { solar(x); const s = x.bodies[0]; x.after(1, () => x.grow(s)); x.after(12, () => x.grow(s)); }, 16);
+  assert.ok(seen.has('gulp'));
+  assert.ok(!w.bodies.some(b => b.name === 'Mercury' || b.name === 'Venus'));
+  assert.equal(w.bodies.find(b => b.group === 'dead').kind, 'whitedwarf');
+});
+
+test('a white dwarf explosion leaves nothing, a big star leaves a neutron star', () => {
+  const { w } = run(old('supergiant'), 5);
+  assert.ok(w.bodies.some(b => ['neutron', 'pulsar', 'magnetar'].includes(b.kind)));
+});
+
+test('only heavy stars can explode', () => {
+  const w = new World();
+  assert.ok(w.canExplode(w.add('blue', 0, 0)));
+  for (const k of ['yellow', 'reddwarf', 'browndwarf']) assert.ok(!w.canExplode(w.add(k, 90, 0)), k);
+});

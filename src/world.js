@@ -1,0 +1,443 @@
+// The rules of the universe: what exists, what happens when things meet, grow old or get hot.
+// Knows nothing about graphics; it reports what happened through `on(type, data)`.
+import { KINDS } from './catalog.js';
+import { step, orbit, dist, pull, parentOf, isCompact } from './physics.js';
+
+export const DT = 1 / 120;
+export const MAX_BODIES = 70;
+const MAX_ROCKS = 900;
+const EDGE = 700; // things that drift farther than this are gone
+
+const rand = (a, b) => a + Math.random() * (b - a);
+const pick = list => list[Math.floor(Math.random() * list.length)];
+const isStar = b => b.group === 'star';
+const sq = x => x * x;
+
+export class World {
+  constructor(on = () => {}) { this.on = on; this.clear(); }
+
+  clear() { this.bodies = []; this.rocks = []; this.t = 0; this.tick = 0; this.later = []; this.seq = 0; }
+
+  found(id, b) { this.on('found', { id, b }); }
+
+  /** Run fn after some game time, so pausing also pauses the show. */
+  after(sec, fn) { this.later.push({ t: this.t + sec, fn }); }
+
+  add(kind, x, z, extra = {}) {
+    if (this.bodies.length >= MAX_BODIES) { this.on('full'); return null; }
+    const k = KINDS[kind];
+    const b = {
+      id: ++this.seq, kind, x, y: 0, z, vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, az: 0,
+      seed: Math.random() * 50, age: 0, heat: k.skin.heat || 0, fed: 0, novas: 0, ring: 0, aurora: 0, hot: 0,
+      ...this.traits(kind), ...extra,
+    };
+    this.bodies.push(b);
+    return b;
+  }
+
+  traits(kind) {
+    const k = KINDS[kind];
+    return { kind, name: k.name, group: k.group, m: k.m, r: k.r, size: k.r, warm: k.warm || 0, reach: k.reach || 0,
+      fixed: k.group === 'cloud' || k.group === 'sky' || k.group === 'worm', skin: k.skin };
+  }
+
+  /** Turn b into another kind, keeping place and speed. `size` eases towards the new radius. */
+  become(b, kind, extra = {}) {
+    const size = b.size;
+    Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0 }, extra);
+    b.size = size;
+    this.on('changed', b);
+  }
+
+  remove(b) {
+    b.gone = true;
+    const i = this.bodies.indexOf(b);
+    if (i >= 0) this.bodies.splice(i, 1);
+  }
+
+  /** Put something down and give it a sensible orbit. This is what the tray does. */
+  place(kind, x, z) {
+    const k = KINDS[kind];
+    if (k.recipe) return RECIPES[kind](this, x, z);
+    const b = this.add(kind, x, z);
+    if (!b) return null;
+    if (kind === 'wormhole') { // a tunnel needs two ends
+      const other = this.add(kind, -x * 0.8 + 30, -z * 0.8 - 30);
+      if (!other) { this.remove(b); return null; }
+      b.pair = other.id; other.pair = b.id;
+    } else this.settle(b);
+    return b;
+  }
+
+  settle(b) {
+    if (b.fixed) return;
+    const k = KINDS[b.kind];
+    if (b.kind === 'comet') orbit(b, this.bodies, this.rocks, { ecc: 0.72, tilt: rand(-0.3, 0.3) });
+    else if (b.kind === 'visitor') {
+      const p = parentOf(b, this.bodies);
+      const d = p ? dist(b, p) : 40, v = p ? Math.sqrt(2 * p.m / d + 90) : 9;
+      const a = Math.atan2(p ? p.z - b.z : -b.z, p ? p.x - b.x : -b.x) + 0.55;
+      b.vx = Math.cos(a) * v; b.vz = Math.sin(a) * v; b.vy = 1;
+    } else if (k.drift) { const a = rand(0, 6.28); b.vx = Math.cos(a) * 3; b.vz = Math.sin(a) * 3; }
+    else orbit(b, this.bodies, this.rocks);
+  }
+
+  /** Rocks are light: pulled by everything, pulling on nothing. */
+  belt(center, r0, r1, n, icy = 0) {
+    n = Math.min(n, MAX_ROCKS - this.rocks.length);
+    const from = this.rocks.length;
+    for (let i = 0; i < n; i++) {
+      const a = rand(0, 6.283), d = rand(r0, r1);
+      const p = { x: center.x + Math.cos(a) * d, y: center.y + rand(-1, 1) * d * 0.02, z: center.z + Math.sin(a) * d, r: 0, m: 0,
+        size: rand(0.12, 0.42), icy, spin: rand(0, 6) };
+      orbit(p, this.bodies);
+      this.rocks.push(p);
+    }
+    return this.rocks.slice(from);
+  }
+
+  update(dt) {
+    this.t += dt; this.tick++;
+    step(this.bodies, this.rocks, dt);
+    this.collide();
+    if (this.tick % 12 === 0) this.live(dt * 12);
+    if (this.later.length) {
+      const due = this.later.filter(l => l.t <= this.t);
+      if (due.length) { this.later = this.later.filter(l => l.t > this.t); due.forEach(l => l.fn()); }
+    }
+  }
+
+  // ---------------------------------------------------------------- slow changes
+  live(dt) {
+    const stars = this.bodies.filter(b => b.warm);
+    for (const b of [...this.bodies]) {
+      if (b.gone) continue;
+      b.age += dt;
+      b.size += (b.r - b.size) * Math.min(1, dt * 1.6);
+      if (b.aurora > 0) b.aurora -= dt;
+      if (b.hot > 0) b.hot = Math.max(0, b.hot - dt * 0.12);
+      if (Math.hypot(b.x, b.y, b.z) > EDGE && b.group !== 'sky') { this.remove(b); this.on('lost', b); continue; }
+
+      if (b.group === 'planet' || b.group === 'moon') this.weather(b, stars, dt);
+      if (b.kind === 'comet') {
+        b.sun = this.heatAt(b, stars);
+        if (b.sun > 0.9 && !b.held) this.found('tails', b);
+      }
+      if (b.kind === 'nursery' && b.age > 9 && (b.kids || 0) < 3) {
+        const a = rand(0, 6.28), s = this.add('babystar', b.x + Math.cos(a) * 7, b.z + Math.sin(a) * 7, { size: 0.3 });
+        b.kids = (b.kids || 0) + 1; b.age = -8;
+        if (s) { orbit(s, this.bodies, this.rocks); this.on('birth', s); this.found('birth', s); }
+      }
+      if (b.kind === 'babystar' && b.age > 28 && !b.held) this.grow(b);
+      if (b.group === 'moon') this.shadow(b, stars);
+      if (b.fades && b.age > b.fades) this.remove(b);
+      if (isCompact(b)) this.feed(b, dt);
+    }
+    if (this.rocks.some(p => p.dead || Math.abs(p.x) + Math.abs(p.z) > EDGE)) {
+      this.rocks = this.rocks.filter(p => !p.dead && Math.abs(p.x) + Math.abs(p.z) <= EDGE);
+    }
+  }
+
+  /** Is this moon's shadow falling on its planet? */
+  shadow(m, stars) {
+    const p = parentOf(m, this.bodies), s = stars[0];
+    if (!s || !p || p.group !== 'planet' || p.held || m.held) return;
+    const lx = p.x - s.x, ly = p.y - s.y, lz = p.z - s.z, L = Math.hypot(lx, ly, lz);
+    const along = ((m.x - s.x) * lx + (m.y - s.y) * ly + (m.z - s.z) * lz) / L;
+    const miss = Math.sqrt(Math.max(0, dist(m, s) ** 2 - along * along));
+    if (along < L && along > L - p.reach && miss < p.r) this.found('eclipse', p);
+  }
+
+  /** How much starlight lands here. Earth's amount is 1. Falls with distance squared, as in real life. */
+  heatAt(b, stars = this.bodies.filter(s => s.warm)) {
+    let s = 0;
+    for (const o of stars) if (o !== b) s += sq(o.warm / Math.max(dist(o, b), o.r));
+    return s;
+  }
+
+  weather(b, stars, dt) {
+    const s = b.sun = this.heatAt(b, stars), k = KINDS[b.kind];
+    // heat: -1 frozen, 0 normal, 1 dried out, 2 melted
+    let goal = k.skin.heat || 0;
+    if (!k.gas && s > 7) goal = 2;
+    else if (b.kind === 'living') goal = s < 0.4 ? -1 : s > 2 ? 1 : 0;
+    if (b.hot) goal = Math.max(goal, b.hot * 2);
+    b.heat += Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - b.heat));
+    if (b.held) return;
+    if (b.kind === 'living') {
+      if (b.heat < -0.9) this.found('snowball', b);
+      b.comfy = s > 0.5 && s < 1.25 ? (b.comfy || 0) + dt : 0;
+      if (b.comfy > 12) this.found('life', b);
+    }
+    if (b.heat > 1.9 && !k.skin.heat && !b.hot) this.found('melt', b);
+    b.boil = k.gas && s > 4.5;
+    if (b.boil) this.found('hotgiant', b);
+  }
+
+  /** Dead stars and black holes steal gas from a star that is close enough. */
+  feed(b, dt) {
+    const donor = b.held ? null : this.bodies.find(s => isStar(s) && !s.held && dist(s, b) < s.r * 1.9 + 4 && dist(s, b) > s.r);
+    b.donor = donor || null;
+    if (!donor) return;
+    b.fed += dt;
+    if (b.fed > 2) this.found('vampire', b);
+    if (b.kind === 'whitedwarf' && b.fed > 7) {
+      b.fed = 2; b.novas++;
+      if (b.novas > 4) return this.explode(b, 'whitenova');
+      this.on('nova', b); this.found('nova', b);
+    }
+    if (b.group === 'dead' && b.kind !== 'whitedwarf' && b.fed > 30) this.collapse(b);
+  }
+
+  collapse(b) { this.become(b, 'blackhole'); this.on('flash', b); this.found('collapse', b); }
+
+  // ---------------------------------------------------------------- meetings
+  collide() {
+    const list = this.bodies;
+    for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+      const a = list[i], b = list[j];
+      if (a.held || b.held || a.group === 'cloud' || b.group === 'cloud' || a.group === 'sky' || b.group === 'sky') continue;
+      const d = dist(a, b);
+      if (d > a.r * 2 + b.r * 2 + 4) continue;
+      if (this.meet(a, b, d)) return; // the list changed; the next step (1/120 s later) picks up the rest
+    }
+  }
+
+  meet(a, b, d) {
+    const rank = o => ({ worm: 6, hole: 5, dead: 4, star: 3, planet: 2, moon: 1, rock: 0 })[o.group];
+    if (rank(b) > rank(a) || (rank(a) === rank(b) && b.m > a.m)) [a, b] = [b, a];
+    const touch = d < (isStar(a) && !isStar(b) ? Math.min(a.r, a.size) : (a.r + b.r) * 0.85);
+
+    if (a.group === 'worm') {
+      if (b.group === 'worm') return false;
+      if (d < a.r * 0.8 && b.r < 4 && !(b.jumped > this.t)) {
+        const exit = this.bodies.find(o => o.id === a.pair);
+        if (!exit) return false;
+        this.on('jump', a); this.on('jump', exit);
+        Object.assign(b, { x: exit.x, y: exit.y, z: exit.z, jumped: this.t + 2 });
+        this.found('jump', b);
+      }
+      return false;
+    }
+
+    // A star that comes too close to something small and heavy is torn apart before it can touch.
+    if (isStar(b) && isCompact(a) && a.kind !== 'whitedwarf' && d < b.r * 1.15 + a.r) {
+      this.on('shred', { a, b }); this.absorb(a, b); this.found('tidal', a);
+      if (a.group === 'dead') this.collapse(a);
+      return true;
+    }
+    // Roche limit: a moon this close is pulled apart into rings.
+    if (a.group === 'planet' && (b.group === 'moon' || b.kind === 'dwarf') && a.r > b.r * 1.8 && d < a.r * 1.6) {
+      a.ring = this.t || 1e-3; this.on('ring', { a, b }); this.remove(b); this.on('changed', a); this.found('rings', a);
+      return true;
+    }
+    if (!touch) return false;
+
+    if (isCompact(a) && isCompact(b)) {
+      const quiet = a.group === 'hole' && b.group === 'hole';
+      this.on('waves', a); this.found('waves', a);
+      if (a.kind === 'whitedwarf') { this.absorb(a, b); this.explode(a, 'whitenova'); return true; }
+      this.absorb(a, b);
+      if (a.group === 'dead') { this.on('kilonova', { ...a }); this.become(a, 'blackhole'); this.found('kilonova', a); }
+      else if (!quiet) this.on('flash', a);
+      return true;
+    }
+    if (isCompact(a)) { // eats a planet or rock (or, for a white dwarf, meets a star)
+      if (isStar(b)) { this.on('shred', { a, b }); this.absorb(a, b); this.explode(a, 'whitenova'); return true; }
+      this.on('shred', { a, b }); this.absorb(a, b);
+      return true;
+    }
+    if (isStar(a) && isStar(b)) {
+      this.on('hug', { a, b }); this.absorb(a, b);
+      this.become(a, a.m > 2500 ? 'blue' : a.m > 900 ? (KINDS[a.kind].next === 'whitedwarf' ? a.kind : 'heartbeat') : a.m > 600 ? 'orange' : a.m > 200 ? 'reddwarf' : 'browndwarf', { m: a.m });
+      this.found('straggler', a);
+      return true;
+    }
+    if (isStar(a)) {
+      this.on('gulp', { a, b }); this.remove(b);
+      if (b.group === 'planet') this.found('gulp', a);
+      return true;
+    }
+    if (b.group === 'rock') {
+      this.on('bonk', { a, b }); this.remove(b);
+      if (a.group === 'planet') { a.hot = Math.max(a.hot, 0.25); this.found('crater', a); }
+      return true;
+    }
+    // two worlds
+    const gas = KINDS[a.kind].gas;
+    this.on('crash', { a, b });
+    const { r } = a;
+    this.absorb(a, b);
+    if (!gas && a.group === 'planet' && b.r > r * 0.45) {
+      a.r = Math.min(2.4, Math.cbrt(r ** 3 + b.r ** 3)); a.hot = 1; a.reach = Math.max(a.reach, a.r * 6);
+      this.after(3, () => {
+        if (a.gone) return;
+        const m = this.add('moon', a.x + a.r * 2.6, a.z, { y: a.y, size: 0.05, r: a.r * 0.3 });
+        if (m) { orbit(m, this.bodies); this.found('impact', a); }
+      });
+    }
+    return true;
+  }
+
+  /** a swallows b, keeping the total momentum. */
+  absorb(a, b) {
+    const M = a.m + b.m || 1;
+    if (a.group !== 'planet' || b.group === 'planet') for (const k of ['vx', 'vy', 'vz']) a[k] = (a[k] * a.m + b[k] * b.m) / M;
+    a.m = M;
+    if (a.group === 'hole') a.r = Math.min(9, a.r * Math.cbrt(M / (M - b.m)));
+    this.remove(b);
+  }
+
+  // ---------------------------------------------------------------- buttons on the card
+  canGrow(b) { return Boolean(KINDS[b.kind].next) && !b.dying; }
+
+  grow(b) {
+    const next = KINDS[b.kind].next;
+    if (!next || b.dying) return;
+    if (next === 'supernova' || next === 'hypernova') {
+      b.dying = true; this.on('wobble', b);
+      return this.after(1.6, () => { if (!b.gone) this.explode(b, next); });
+    }
+    if (next === 'whitedwarf') {
+      this.cloud('planetary', b);
+      this.on('puff', b);
+      return this.become(b, 'whitedwarf', { size: 1.3 });
+    }
+    if (next === 'grownup') {
+      this.become(b, pick(['reddwarf', 'orange', 'yellow', 'yellow', 'blue']));
+      const d0 = b.r * 2.2 + 5;
+      let d = d0;
+      for (let i = 0; i < 3; i++, d *= rand(1.4, 1.6)) {
+        const a = rand(0, 6.28), s = sq(b.warm / d);
+        const p = this.add(s > 7 ? 'lava' : s > 1.8 ? 'rocky' : s > 0.5 ? 'living' : pick(['gas', 'icegiant', 'ice']), b.x + Math.cos(a) * d, b.z + Math.sin(a) * d, { y: b.y, size: 0.1 });
+        if (p) orbit(p, this.bodies);
+      }
+      return this.found('grown', b);
+    }
+    this.become(b, next);
+    this.on('puff', b);
+  }
+
+  cloud(kind, b) { return this.add(kind, b.x, b.z, { y: b.y, size: 2, fades: 70 }); }
+
+  explode(b, type) {
+    this.on(type, { ...b });
+    this.found(type, b);
+    this.cloud('remnant', b);
+    // Everything near by is blown away. Farther planets fly off because their star's pull is suddenly gone.
+    for (const o of [...this.bodies]) {
+      if (o === b || o.fixed || o.held) continue;
+      const d = dist(o, b) || 1;
+      if (d < 24 && (o.group === 'planet' || o.group === 'moon' || o.group === 'rock')) { this.on('bonk', { a: o, b: o }); this.remove(o); continue; }
+      if (d < 200 && o.m < 500) {
+        const k = 90 / d;
+        o.vx += (o.x - b.x) / d * k; o.vy += (o.y - b.y) / d * k; o.vz += (o.z - b.z) / d * k;
+        if (d < 70 && o.group === 'planet') o.hot = 1;
+      }
+    }
+    for (const p of this.rocks) {
+      const d = dist(p, b) || 1, k = 260 / (d + 10);
+      p.vx += (p.x - b.x) / d * k; p.vz += (p.z - b.z) / d * k; p.vy += rand(-1, 1) * k * 0.3;
+    }
+    if (type === 'whitenova') return this.remove(b); // nothing is left of it, really
+    b.dying = false;
+    this.become(b, type === 'hypernova' ? 'blackhole' : pick(['neutron', 'pulsar', 'magnetar']));
+    b.size = b.r;
+  }
+
+  /** A burp of hot gas. Planets with air in the way light up once it reaches them. */
+  flare(b) {
+    if (b.kind === 'magnetar') { this.on('radio', b); return this.found('flash', b); }
+    const near = this.bodies.filter(p => KINDS[p.kind].air && p.group === 'planet' && dist(p, b) < 160).sort((p, q) => dist(p, b) - dist(q, b));
+    const target = near[0];
+    const speed = 45;
+    this.on('flare', { b, target, speed });
+    for (const p of near.slice(0, 4)) this.after(dist(p, b) / speed, () => {
+      if (!p.gone) { p.aurora = 14; this.found('aurora', p); }
+    });
+  }
+
+  /** Only really heavy stars go supernova. */
+  canExplode(b) { return b.group === 'star' && b.m >= 2000 && !b.dying; }
+
+  boom(b) {
+    if (this.canExplode(b)) {
+      b.dying = true; this.on('wobble', b);
+      return this.after(1.2, () => { if (!b.gone) this.explode(b, b.kind === 'windy' ? 'hypernova' : 'supernova'); });
+    }
+    this.on('burst', b); this.remove(b);
+  }
+}
+
+// ---------------------------------------------------------------- the "Boom!" tab and friends
+const at = (w, kind, x, z, extra) => w.add(kind, x, z, extra);
+/** Two bodies circling each other at distance d, together orbiting whatever is near by. */
+function pair(w, x, z, k1, k2, d) {
+  const M = KINDS[k1].m + KINDS[k2].m;
+  const a = at(w, k1, x - d * KINDS[k2].m / M, z);
+  const b = a && at(w, k2, x + d * KINDS[k1].m / M, z);
+  if (b) orbit(b, [a, b]);
+  return a;
+}
+
+export const RECIPES = {
+  twins: (w, x, z) => pair(w, x, z, 'yellow', pick(['reddwarf', 'orange']), 16),
+  belt: (w, x, z) => beltAt(w, x, z, 0),
+  icebelt: (w, x, z) => beltAt(w, x, z, 1),
+  b_supernova: (w, x, z) => { const b = at(w, 'supergiant', x, z, { size: 8 }); if (b) w.after(1, () => !b.gone && w.grow(b)); return b; },
+  b_hypernova: (w, x, z) => { const b = at(w, 'windy', x, z); if (b) w.after(1, () => !b.gone && w.grow(b)); return b; },
+  b_kilonova: (w, x, z) => pair(w, x, z, 'neutron', 'neutron', 11),
+  b_merger: (w, x, z) => pair(w, x, z, 'blackhole', 'blackhole', 17),
+  b_tidal: (w, x, z) => {
+    const h = at(w, 'blackhole', x, z), s = h && at(w, 'yellow', x + 42, z + 10);
+    if (s) { s.vx = -14; s.vz = 1; }
+    return h;
+  },
+  b_vampire: (w, x, z) => pair(w, x, z, 'blackhole', 'blue', 21),
+  b_nova: (w, x, z) => pair(w, x, z, 'whitedwarf', 'orange', 11.5),
+  b_crash: (w, x, z) => {
+    const a = at(w, 'living', x - 9, z), b = a && at(w, 'desert', x + 9, z + 0.4);
+    if (b) { a.vx = 2.5; b.vx = -4; }
+    return a;
+  },
+  b_ring: (w, x, z) => {
+    const p = at(w, 'icegiant', x, z);
+    if (!p) return null;
+    w.settle(p);
+    const m = at(w, 'moon', x + 7, z, { r: 0.6, size: 0.6 });
+    if (m) { orbit(m, w.bodies, [], { ecc: 0.75 }); }
+    return p;
+  },
+  b_meteors: (w, x, z) => {
+    const goal = w.bodies.filter(b => b.group === 'planet').sort((p, q) => Math.hypot(p.x - x, p.z - z) - Math.hypot(q.x - x, q.z - z))[0];
+    const T = 2.2; // seconds until they arrive
+    let first = null;
+    for (let i = 0; i < 9; i++) {
+      const b = at(w, 'asteroid', x + rand(-7, 7), z + rand(-7, 7), { y: rand(14, 26), size: 0.4, fades: 20 });
+      if (!b) break;
+      first ||= b;
+      const g = goal && Math.hypot(goal.x - x, goal.z - z) < 60 ? { x: goal.x + goal.vx * T, y: goal.y + goal.vy * T, z: goal.z + goal.vz * T } : { x, y: -20, z };
+      b.vx = (g.x - b.x) / T; b.vy = (g.y - b.y) / T; b.vz = (g.z - b.z) / T;
+    }
+    return first;
+  },
+  b_storm: (w, x, z) => {
+    let stars = w.bodies.filter(b => b.group === 'star');
+    if (!stars.length) {
+      const s = at(w, 'yellow', x, z), p = s && at(w, 'living', x + 34, z);
+      if (p) orbit(p, w.bodies);
+      stars = s ? [s] : [];
+    }
+    stars.forEach(s => w.flare(s));
+    return stars[0] || null;
+  },
+};
+
+function beltAt(w, x, z, icy) {
+  const probe = { x, y: 0, z, r: 0.1, m: 0 };
+  let p = parentOf(probe, w.bodies);
+  if (!p) { p = at(w, icy ? 'yellow' : 'orange', x, z); if (!p) return null; }
+  const d = Math.max(Math.hypot(x - p.x, z - p.z), p.r * 2.5);
+  w.belt(p, d * 0.93, d * 1.09, icy ? 260 : 220, icy);
+  return p;
+}

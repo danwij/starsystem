@@ -1,0 +1,61 @@
+{
+  "name": "star-playground",
+  "productName": "Star Playground",
+  "version": "1.0.0",
+  "description": "A cel-shaded 3D star system sandbox for kids",
+  "author": "Star Playground",
+  "private": true,
+  "type": "module",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "build:win": "electron-builder --win",
+    "build:linux": "electron-builder --linux"
+  },
+  "dependencies": {
+    "@fontsource-variable/grandstander": "^5.3.1",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "local.star-playground",
+    "files": [
+      "main.js",
+      "src/**",
+      "!**/node_modules/three/src/**",
+      "!**/node_modules/three/build/*.cjs",
+      "!**/node_modules/three/build/three.{webgpu,tsl,nodes}*",
+      {
+        "from": "node_modules/three/examples/jsm/controls",
+        "to": "node_modules/three/examples/jsm/controls",
+        "filter": [
+          "OrbitControls.js"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "artifactName": "StarPlayground-${os}-${arch}.${ext}",
+    "win": {
+      "target": [
+        "nsis",
+        "zip"
+      ]
+    },
+    "nsis": {
+      "artifactName": "StarPlayground-Setup.${ext}"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "tar.gz"
+      ],
+      "category": "Education"
+    }
+  }
+}

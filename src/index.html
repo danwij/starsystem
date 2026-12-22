@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Star Playground</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "../node_modules/three/build/three.module.js", "three/addons/": "../node_modules/three/examples/jsm/" } }</script>
+  <script type="module" src="app.js"></script>
+</head>
+<body class="in-menu">
+  <canvas id="space" aria-label="Space. Drag to look around, scroll to zoom, tap something to visit it."></canvas>
+  <div id="labels" aria-hidden="true"></div>
+  <div id="words" aria-hidden="true"></div>
+  <div id="live" class="hidden-text" aria-live="polite"></div>
+
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 10v9.5h13V10M10 19.5v-5.5h4v5.5"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6.5C9.5 4.5 6 4.3 3 5v13.5c3-.7 6.5-.5 9 1.5 2.5-2 6-2.2 9-1.5V5c-3-.7-6.5-.5-9 1.5zM12 6.5V20"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></symbol>
+    <symbol id="i-fast" viewBox="0 0 24 24"><path d="M3 5.5v13l8.5-6.5zM12.5 5.5v13L21 12z" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9c1.5 1.700 1.5 4.3 0 6M18.5 6.5c3 3.2 3 7.8 0 11"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5"/></symbol>
+    <symbol id="i-name" viewBox="0 0 24 24"><path d="M3 18 8 6l5 12M5 14h6M21 11.5v6.5M21 14.8a3 3 0 1 1-6 0 3 3 0 0 1 6 0z"/></symbol>
+    <symbol id="i-orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="5"/><circle cx="12" cy="12" r="1.8" fill="currentColor"/><circle cx="19.5" cy="8.8" r="2.2" fill="currentColor"/></symbol>
+    <symbol id="i-zone" viewBox="0 0 24 24"><path d="M5 19C4 10 9 5 20 4c0 11-5 16-13 14M5 21c1-5 4-9 9-11"/></symbol>
+    <symbol id="i-all" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="3.5"/></symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="3.5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="3.5"/></symbol>
+    <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></symbol>
+  </svg>
+
+  <div class="bar left game">
+    <button id="home" class="round" aria-label="Back to start" title="Back to start"><svg><use href="#i-home"/></svg></button>
+    <button id="book" class="round wide" aria-label="Sticker book" title="Sticker book"><svg><use href="#i-book"/></svg><b id="count">0</b></button>
+  </div>
+
+  <div class="bar right game">
+    <button id="t-names" class="round" aria-pressed="true" aria-label="Names" title="Names"><svg><use href="#i-name"/></svg></button>
+    <button id="t-orbits" class="round" aria-pressed="true" aria-label="Paths" title="Paths"><svg><use href="#i-orbit"/></svg></button>
+    <button id="t-zone" class="round" aria-pressed="false" aria-label="Comfy zone" title="Comfy zone: just right for life"><svg><use href="#i-zone"/></svg></button>
+    <button id="t-sound" class="round" aria-pressed="true" aria-label="Sound" title="Sound"><svg><use href="#i-sound"/></svg></button>
+    <button id="full" class="round" aria-label="Full screen" title="Full screen"><svg><use href="#i-full"/></svg></button>
+  </div>
+
+  <div class="bar side game">
+    <button id="zin" class="round" aria-label="Closer" title="Closer"><svg><use href="#i-plus"/></svg></button>
+    <button id="zout" class="round" aria-label="Farther" title="Farther"><svg><use href="#i-minus"/></svg></button>
+    <button id="all" class="round" aria-label="See everything" title="See everything"><svg><use href="#i-all"/></svg></button>
+  </div>
+
+  <section id="card" class="panel game" hidden aria-label="About this">
+    <button id="card-close" class="round small" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <img id="card-pic" alt="">
+    <h2 id="card-name"></h2>
+    <p id="card-kind"></p>
+    <p id="card-fact"></p>
+    <div id="card-buttons">
+      <button id="speak" hidden><svg><use href="#i-sound"/></svg>Read to me</button>
+      <button id="grow">Grow older</button>
+      <button id="flare">Burp fire!</button>
+      <button id="explode" class="hot">Explode!</button>
+      <button id="remove">Take away</button>
+    </div>
+  </section>
+
+  <section id="tray" class="game" aria-label="Things to put in space">
+    <div class="tray-top">
+      <div id="tabs" role="group" aria-label="Kinds of things"></div>
+      <div id="speed" role="group" aria-label="Time">
+        <button data-speed="0" aria-pressed="false" aria-label="Stop time" title="Stop time"><svg><use href="#i-pause"/></svg></button>
+        <button data-speed="1" aria-pressed="true" aria-label="Normal time" title="Normal time"><svg><use href="#i-play"/></svg></button>
+        <button data-speed="4" aria-pressed="false" aria-label="Fast time" title="Fast time"><svg><use href="#i-fast"/></svg></button>
+      </div>
+    </div>
+    <div id="items"></div>
+  </section>
+
+  <p id="tip" class="game" hidden></p>
+  <div id="toast" class="panel" hidden><img alt=""><div><small>New sticker!</small><b></b><span></span></div></div>
+  <img id="ghost" alt="" hidden>
+
+  <main id="menu">
+    <h1>Star Playground</h1>
+    <div class="choices">
+      <button id="go-solar"><img alt=""><b>Our Solar System</b></button>
+      <button id="go-random"><img alt=""><b>Surprise Me!</b></button>
+      <button id="go-empty"><img alt=""><b>Empty Space</b></button>
+    </div>
+    <button id="go-back" hidden><svg><use href="#i-play"/></svg>Keep playing</button>
+  </main>
+
+  <dialog id="album" closedby="any" aria-labelledby="album-title">
+    <button id="album-close" class="round small" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <h2 id="album-title">Sticker Book</h2>
+    <h3>Make these happen</h3>
+    <div id="album-secrets" class="stickers"></div>
+    <h3>Things in space</h3>
+    <div id="album-kinds" class="stickers"></div>
+  </dialog>
+  <noscript>Star Playground needs JavaScript.</noscript>
+</body>
+</html>
