@@ -6,7 +6,7 @@ import { step, orbit, dist, pull, parentOf, isCompact } from './physics.js';
 export const DT = 1 / 120;
 export const MAX_BODIES = 70;
 const MAX_ROCKS = 900;
-const EDGE = 700; // things that drift farther than this are gone
+export const EDGE = 700; // things that drift farther than this are gone
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];

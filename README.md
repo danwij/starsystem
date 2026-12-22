@@ -12,7 +12,7 @@ npm start
 - **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
 - Drag a picture into space, or tap it and then tap in space
 - Tap something to visit it and read (or hear) about it; drag it to move it
-- Drag empty space to look around, scroll or use + / − to zoom
+- Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom
 - Settings (the gear): cartoon or realistic style (picture and buttons), window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 25 things to make happen, with hints
 

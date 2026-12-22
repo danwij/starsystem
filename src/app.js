@@ -200,7 +200,7 @@ addEventListener('pointerup', e => {
 });
 addEventListener('pointercancel', () => { carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = null; view.ctl.enabled = true; });
 
-// ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around
+// ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around, right button to move around
 let press = null, down = null;
 /** Everything that circles b, or circles something that circles b. */
 function familyOf(b) {
@@ -214,6 +214,7 @@ canvas.addEventListener('pointerdown', e => {
   if (b) { press = { b, family: [] }; view.ctl.enabled = false; }
 }, { capture: true });
 canvas.addEventListener('pointermove', e => {
+  if (e.buttons & 2 && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) follow = null; // moving away: let go of what we were visiting
   if (!press) { canvas.style.cursor = !e.buttons && !armed && view.pick(e.clientX, e.clientY, world.bodies) ? 'pointer' : ''; return; }
   const { b } = press;
   if (!b.held) {
