@@ -1,0 +1,35 @@
+# Puts the game on https://danwij.github.io/starsystem/ after every push to master.
+name: Web version
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency: pages
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci --omit=dev
+      - name: Gather the files
+        run: |
+          mkdir -p dist/web
+          cp -r src/. dist/web
+          cp --parents node_modules/three/{LICENSE,build/three.module.js,build/three.core.js,examples/jsm/controls/OrbitControls.js} dist/web
+          cp --parents node_modules/@fontsource-variable/grandstander/{LICENSE,files/grandstander-latin-wght-normal.woff2} dist/web
+          sed -i 's|\.\./node_modules|./node_modules|g' dist/web/index.html dist/web/style.css
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist/web
+      - uses: actions/deploy-pages@v5
+        id: deploy

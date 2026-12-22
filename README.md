@@ -4,6 +4,10 @@ A cel-shaded 3D star system sandbox for kids (about 7 and up). Drag stars, plane
 
 ## Play
 
+In a browser: https://danwij.github.io/starsystem/ (made for a computer or tablet, not a phone)
+
+Or on your computer:
+
 ```
 npm install
 npm start

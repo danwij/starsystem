@@ -341,6 +341,7 @@ $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) =
 document.addEventListener('fullscreenchange', () => change('full', Boolean(document.fullscreenElement)));
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
 $('quit').onclick = () => window.close();
+if (!navigator.userAgent.includes('Electron')) { $('quit').hidden = true; settings.full = false; } // web version: a page cannot close its tab, or go full screen before a click
 $('settings-close').onclick = () => $('settings').close();
 hint(); view.setLines(settings.lines); apply.music(settings.music);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
