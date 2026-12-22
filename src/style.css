@@ -146,17 +146,19 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
 #options .best::after { content: '\2605' / ''; position: absolute; top: -13px; right: -10px; width: 23px; height: 23px; display: grid; place-items: center; font: 13px/1 sans-serif; border-radius: 50%; border: 2px solid #0a1722; background: #ff8a6b; color: #0a1722; }
 #settings p { margin-top: 22px; }
 
+@media (max-width: 1120px), (max-height: 700px) { /* the tabs and the time slider share one row */
+  #speed div { width: 158px; padding-inline: 5px; font-size: 14px; }
+  #speed button { width: 50px; }
+  .tray-top { gap: 8px; }
+  #tabs { gap: 4px; }
+  #tabs button { padding: 8px 8px 6px; font-size: 17px; }
+}
 @media (max-width: 900px), (max-height: 700px) {
   #items { min-height: 130px; }
   #launch { flex-basis: 230px; padding-top: 8px; }
   #launch b { font-size: 18px; }
-  #speed div { width: 158px; padding-inline: 5px; font-size: 14px; }
-  #speed button { width: 50px; }
-  .tray-top { gap: 8px; }
   #items button { flex-basis: 98px; font-size: 14px; }
   #items img { width: 62px; height: 62px; }
-  #tabs { gap: 4px; }
-  #tabs button { padding: 8px 8px 6px; font-size: 17px; }
   .bar.side { bottom: 252px; }
   #tip { bottom: 206px; }
   .round { width: 50px; height: 50px; }
