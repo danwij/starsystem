@@ -5,6 +5,7 @@ import { solar, surprise } from './systems.js';
 import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
 import { play, sound } from './sound.js';
+import { OPTIONS, clean, limiter } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('space');
@@ -13,13 +14,21 @@ const world = new World(onEvent);
 let speed = 1, armed = null, card = null, follow = null, names = true, started = false;
 
 // ---------------------------------------------------------------- pictures for buttons and stickers
-const pics = {};
-/** Comic burst with the things involved drawn on top. */
+const pics = {}, picSets = {};
+/** Shows picture `id` in an <img>, and keeps showing the right one when the style changes. */
+const setPic = (img, id) => { img.dataset.pic = id; img.src = pics[id]; };
+/** Comic burst (or a soft glow, in the realistic style) with the things involved drawn on top. */
 function burstPic({ c, icon }) {
   const cv = document.createElement('canvas'), n = cv.width = cv.height = 176, g = cv.getContext('2d');
-  g.translate(n / 2, n / 2); g.beginPath();
-  for (let i = 0; i < 24; i++) { const r = i % 2 ? 56 : 80 + 5 * Math.sin(i * 7), a = i / 24 * 6.283; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
-  g.closePath(); g.fillStyle = c; g.strokeStyle = '#0a1722'; g.lineWidth = 7; g.lineJoin = 'round'; g.fill(); g.stroke();
+  g.translate(n / 2, n / 2);
+  if (view.real) {
+    const glow = g.createRadialGradient(0, 0, 0, 0, 0, 84); glow.addColorStop(0, '#fff'); glow.addColorStop(0.25, c); glow.addColorStop(1, c + '00');
+    g.fillStyle = glow; g.fillRect(-n / 2, -n / 2, n, n);
+  } else {
+    g.beginPath();
+    for (let i = 0; i < 24; i++) { const r = i % 2 ? 56 : 80 + 5 * Math.sin(i * 7), a = i / 24 * 6.283; g.lineTo(Math.cos(a) * r, Math.sin(a) * r); }
+    g.closePath(); g.fillStyle = c; g.strokeStyle = '#0a1722'; g.lineWidth = 7; g.lineJoin = 'round'; g.fill(); g.stroke();
+  }
   const s = icon.length > 1 ? 88 : 116;
   icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], k * 52 - s / 2, k * 18 - s / 2, s, s); });
   return cv.toDataURL();
@@ -29,7 +38,20 @@ function groupPic(icon) {
   icon.forEach((id, i) => { const k = i - (icon.length - 1) / 2; g.drawImage(view.thumbs[id], 88 + k * 54 - s / 2, 88 + (i % 2 ? 22 : -12) - s / 2, s, s); });
   return cv.toDataURL();
 }
-for (const [id, k] of Object.entries({ ...KINDS, ...SECRETS })) pics[id] = view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon));
+function starsPic() {
+  const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 176; g.fillStyle = '#fbf1d9';
+  for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 12 + i * 2.6; g.beginPath(); g.arc(88 + Math.cos(a) * r, 88 + Math.sin(a) * r, (1.5 + (i * 7 % 4)) * (view.real ? 0.45 : 1), 0, 7); g.fill(); }
+  return c.toDataURL();
+}
+/** Makes all pictures in the style the view has now. */
+function drawPics() {
+  Object.assign(pics, picSets[view.real] ||= {
+    ...Object.fromEntries(Object.entries({ ...KINDS, ...SECRETS }).map(([id, k]) => [id, view.thumbs[id]?.toDataURL() ?? (k.c ? burstPic(k) : groupPic(k.icon))])),
+    '#random': groupPic(['blue', 'eyeball', 'nursery']), '#empty': starsPic(),
+  });
+  for (const i of document.querySelectorAll('img[data-pic]')) i.src = pics[i.dataset.pic];
+}
+drawPics();
 
 // ---------------------------------------------------------------- sticker book
 const album = new Set((() => { try { return JSON.parse(localStorage.getItem('stickers')) || []; } catch { return []; } })().filter(id => info(id)));
@@ -46,7 +68,7 @@ function sticker(id) {
 function openAlbum() {
   const fill = (el, ids) => el.replaceChildren(...ids.map(id => {
     const f = document.createElement('figure'), i = new Image(), c = document.createElement('figcaption'), got = album.has(id);
-    i.src = pics[id]; i.alt = ''; f.className = got ? '' : 'todo';
+    setPic(i, id); i.alt = ''; f.className = got ? '' : 'todo';
     c.textContent = got || KINDS[id] ? info(id).name : info(id).hint;
     f.append(i, c); return f;
   }));
@@ -61,7 +83,7 @@ function nextToast() {
   toasting = Boolean(id); t.hidden = true;
   if (!id) return;
   const [b, span] = [t.querySelector('b'), t.querySelector('span')];
-  t.querySelector('img').src = pics[id]; b.textContent = info(id).name; span.textContent = info(id).fact;
+  setPic(t.querySelector('img'), id); b.textContent = info(id).name; span.textContent = info(id).fact;
   $('live').textContent = `New sticker: ${info(id).name} ${info(id).fact}`;
   t.hidden = false; play('sticker');
   setTimeout(nextToast, 7000);
@@ -99,7 +121,7 @@ window.speechSynthesis?.addEventListener('voiceschanged', showSpeak); showSpeak(
 function showCard(id, b, go) {
   const k = info(id);
   card = { id, b }; follow = go && b && b.group !== 'sky' ? b : null;
-  $('card-pic').src = pics[id];
+  setPic($('card-pic'), id);
   $('card-name').textContent = b?.name || k.name;
   $('card-kind').textContent = b && b.name !== k.name ? k.name : ''; $('card-kind').hidden = !$('card-kind').textContent;
   $('card-fact').textContent = (b?.kind === id && b.fact) || k.fact;
@@ -138,7 +160,7 @@ function showTab(tab) {
   for (const b of $('tabs').children) b.setAttribute('aria-pressed', b.dataset.tab === tab);
   $('items').replaceChildren(...Object.entries(KINDS).filter(([, k]) => k.tab === tab).map(([id, k]) => {
     const b = document.createElement('button'), i = new Image();
-    i.src = pics[id]; i.alt = ''; i.draggable = false; b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
+    setPic(i, id); i.alt = ''; i.draggable = false; b.dataset.id = id; b.setAttribute('aria-pressed', false); b.append(i, k.name);
     return b;
   }));
   $('items').scrollLeft = 0;
@@ -230,7 +252,6 @@ toggle('t-sound', on => { sound.on = on; if (!on) window.speechSynthesis?.cancel
 $('zin').onclick = () => { play('tap'); view.zoom(0.65); };
 $('zout').onclick = () => { play('tap'); view.zoom(1.5); };
 $('all').onclick = () => { play('tap'); closeCard(); view.lookAtAll(world); };
-$('full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {});
 $('book').onclick = () => { play('tap'); openAlbum(); };
 $('album-close').onclick = () => $('album').close();
 $('speed').onclick = e => {
@@ -242,6 +263,44 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (armed) arm(null); else if (card) closeCard(); }
   if (e.key === ' ' && e.target === document.body && !document.body.classList.contains('in-menu')) $('speed').children[speed ? 0 : 1].click();
 });
+
+// ---------------------------------------------------------------- settings
+const settings = clean((() => { try { return JSON.parse(localStorage.getItem('settings')); } catch { return null; } })());
+const hint = (text = 'Game too slow? Pick a smaller resolution.') => { $('hint').textContent = text; };
+const apply = {
+  style: async v => {
+    hint('Mixing the realistic paint...');
+    await view.setReal(v === 'real');
+    hint(); drawPics(); document.body.classList.toggle('real', view.real);
+  },
+  full: v => { if (v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => showSettings()); },
+  lines: v => view.setLines(v),
+  fps: () => {}, // the loop reads it
+};
+function showSettings() { for (const b of $('options').querySelectorAll('button')) b.setAttribute('aria-pressed', settings[b.dataset.id] === OPTIONS[b.dataset.id][b.dataset.n][0]); }
+function change(id, v) {
+  settings[id] = v; showSettings();
+  try { localStorage.setItem('settings', JSON.stringify(settings)); } catch { /* the choice just will not be remembered */ }
+}
+$('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) => {
+  const g = document.createElement('div'), h = document.createElement('h3');
+  g.setAttribute('role', 'group'); g.setAttribute('aria-labelledby', h.id = `o-${id}`); h.textContent = title;
+  g.append(h, ...choices.map(([v, text], i) => {
+    const b = document.createElement('button'); b.textContent = text; b.dataset.id = id; b.dataset.n = i + 1;
+    b.onclick = () => { play('tap'); change(id, v); apply[id](v); };
+    return b;
+  }));
+  return g;
+}));
+// Esc leaves full screen without asking us, so follow what really happened.
+document.addEventListener('fullscreenchange', () => change('full', Boolean(document.fullscreenElement)));
+$('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
+$('settings-close').onclick = () => $('settings').close();
+hint(); apply.lines(settings.lines);
+if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
+  document.body.classList.add('real', 'loading');
+  apply.style('real').finally(() => document.body.classList.remove('loading'));
+}
 
 // ---------------------------------------------------------------- start screen
 function begin(fill) {
@@ -258,9 +317,7 @@ $('go-random').onclick = () => begin(surprise);
 $('go-empty').onclick = () => begin(null);
 $('home').onclick = () => { play('tap'); closeCard(); arm(null); document.body.classList.add('in-menu'); $('go-back').hidden = !started; };
 $('go-back').onclick = () => { play('tap'); document.body.classList.remove('in-menu'); };
-$('go-solar').querySelector('img').src = pics.ringed;
-$('go-random').querySelector('img').src = groupPic(['blue', 'eyeball', 'nursery']);
-$('go-empty').querySelector('img').src = (() => { const c = document.createElement('canvas'), g = c.getContext('2d'); c.width = c.height = 176; g.fillStyle = '#fbf1d9'; for (let i = 0; i < 26; i++) { const a = i * 2.4, r = 12 + i * 2.6; g.beginPath(); g.arc(88 + Math.cos(a) * r, 88 + Math.sin(a) * r, 1.5 + (i * 7 % 4), 0, 7); g.fill(); } return c.toDataURL(); })();
+for (const [id, pic] of [['go-solar', 'ringed'], ['go-random', '#random'], ['go-empty', '#empty']]) setPic($(id).querySelector('img'), pic);
 
 // ---------------------------------------------------------------- names next to things
 const labels = [];
@@ -289,8 +346,12 @@ solar(world); view.clear(); view.lookAtAll(world);
 view.ctl.autoRotate = true; view.ctl.autoRotateSpeed = 0.5;
 
 let last = performance.now(), saved = 0;
+const due = limiter();
 function loop(now) {
-  const real = Math.min(0.1, (now - last) / 1000); last = now;
+  requestAnimationFrame(loop);
+  if (!due(now, settings.fps)) return;
+  // Right after loading, `now` can lie seconds before `last`. Without the max, time would stand still for that long.
+  const real = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
   saved += real * speed;
   let steps = 0;
   // Never fall behind for long: on a slow computer time simply runs slower.
@@ -299,8 +360,8 @@ function loop(now) {
   if (card?.b?.gone) closeCard();
   view.frame(world, real, steps * DT, follow);
   drawLabels();
-  requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);
 
-window.game = { world, view }; // handy in the developer console
+// main.js calls startFull: a page may not go full screen by itself. The rest is handy in the developer console.
+window.game = { world, view, settings, startFull: () => apply.full(settings.full) };

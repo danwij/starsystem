@@ -10,6 +10,8 @@ app.whenReady().then(() => {
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
   win.once('ready-to-show', () => { win.maximize(); win.show(); });
+  // Go back to full screen if that is how the game was left. The `true` counts as the click that browsers ask for.
+  win.webContents.once('did-finish-load', () => win.webContents.executeJavaScript('game.startFull()', true));
   win.loadFile(path.join(import.meta.dirname, 'src/index.html'));
 });
 app.on('window-all-closed', () => app.quit());

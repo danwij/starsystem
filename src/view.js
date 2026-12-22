@@ -13,8 +13,8 @@ const ball = new THREE.SphereGeometry(1, 48, 32), quad = new THREE.PlaneGeometry
 const cone = new THREE.CylinderGeometry(1, 0.12, 1, 24, 1, true).translate(0, 0.5, 0);
 const rand = (a, b) => a + Math.random() * (b - a);
 
-function lumpGeo(seed, sx = 1, sy = 1, sz = 1) {
-  const g = new THREE.IcosahedronGeometry(1, 2), p = g.attributes.position, v = new THREE.Vector3();
+function lumpGeo(seed, sx = 1, sy = 1, sz = 1, detail = 2) {
+  const g = new THREE.IcosahedronGeometry(1, detail), p = g.attributes.position, v = new THREE.Vector3();
   for (let i = 0; i < p.count; i++) {
     v.fromBufferAttribute(p, i);
     const k = 0.82 + 0.2 * Math.sin(v.x * 3.1 + seed) * Math.cos(v.y * 2.7 + seed * 2) + 0.12 * Math.sin(v.z * 5 + seed * 3);
@@ -24,6 +24,7 @@ function lumpGeo(seed, sx = 1, sy = 1, sz = 1) {
   return g;
 }
 const lump = lumpGeo(1), cigar = lumpGeo(4, 2.2, 0.55, 0.6);
+const roundLump = lumpGeo(1, 1, 1, 1, 12), roundCigar = lumpGeo(4, 2.2, 0.55, 0.6, 12); // for the realistic style
 
 const mesh = (geo, mat, scale = 1, order = 0) => { const m = new THREE.Mesh(geo, mat); m.scale.setScalar(scale); m.frustumCulled = false; m.renderOrder = order; return m; };
 
@@ -63,7 +64,7 @@ export function makeLook(b) {
   const k = KINDS[b.kind], skin = b.skin || k.skin, look = new THREE.Group(), parts = {};
   const spin = new THREE.Group(), tilt = new THREE.Group();
   tilt.rotation.z = skin.tilt || 0; tilt.add(spin); look.add(tilt);
-  const ink = (geo, color, px) => { const m = mesh(geo, S.inkMat(color, px)); spin.add(m); };
+  const ink = (geo, color, px) => { if (S.real) return; const m = mesh(geo, S.inkMat(color, px)); spin.add(m); };
   const ring = (colors, thin) => {
     const m = mesh(new THREE.RingGeometry(1.35, 2.25, 96, 1), S.ringMat(colors, 1.35, 2.25)); m.rotation.x = Math.PI / 2;
     m.material.uniforms.uThin.value = thin ? 1 : 0; tilt.add(m); return parts.ring = m;
@@ -108,7 +109,7 @@ export function makeLook(b) {
       p.flush(220); look.add(p); break;
     }
     default: {
-      const geo = skin.t === 'lump' ? lump : skin.t === 'cigar' ? cigar : ball;
+      const geo = skin.t === 'lump' ? (S.real ? roundLump : lump) : skin.t === 'cigar' ? (S.real ? roundCigar : cigar) : ball;
       spin.add(parts.world = mesh(geo, S.worldMat(skin, b.seed))); ink(geo);
       if (skin.ring || b.ring) ring(skin.ring || ['#c9c2b4', '#ece6d8', '#98a3ab'], skin.thin);
       if (k.comet) look.add(parts.coma = mesh(quad, S.haloMat('#8fdcf5', 0.2, 1), 3.4, 2));
@@ -129,13 +130,13 @@ export function makeLook(b) {
 }
 
 /** Frees the graphics memory of a look, except shapes that every look shares. */
-function dispose(o) { o.traverse(m => { if (!m.material) return; m.material.dispose(); if (![ball, quad, cone, lump, cigar].includes(m.geometry)) m.geometry.dispose(); }); }
+function dispose(o) { o.traverse(m => { if (!m.material) return; m.material.dispose(); if (![ball, quad, cone, lump, cigar, roundLump, roundCigar].includes(m.geometry)) m.geometry.dispose(); }); }
 
 export class View {
   constructor(canvas) {
     this.r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' });
     this.r.outputColorSpace = THREE.LinearSRGBColorSpace;
-    this.thumbs = this.drawThumbs();
+    this.thumbs = this.drawThumbs(); this.allThumbs = { false: this.thumbs };
 
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(45, 1, 0.5, 5000);
@@ -165,12 +166,43 @@ export class View {
     this.final.uniforms.uNF.value.set(this.cam.near, this.cam.far);
     this.post = new THREE.Scene(); this.post.add(mesh(quad, this.final));
     this.flatCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    this.quality = Math.min(devicePixelRatio, 2); this.slow = 0;
+    this.real = false; this.setLines(0);
+  }
+
+  /** Cartoon or realistic. Afterwards `thumbs` has the button pictures in that style. */
+  async setReal(on) {
+    this.wantReal = on;
+    if (on) await (this.warm ||= this.warmUp());
+    if (this.wantReal !== on || on === S.real) return; // changed again while waiting, or already there
+    S.setReal(on, this.scene); S.setReal(on, this.post);
+    for (const l of this.looks.values()) { this.scene.remove(l); dispose(l); } // frame() builds them again
+    this.looks.clear();
+    this.pool.material.dispose(); this.pool.material = S.puffMat(1);
+    for (const [, outline] of this.rockMeshes) outline.visible = !on;
+    this.thumbs = this.allThumbs[on] ||= this.drawThumbs(); this.resize(); // drawing them changed the canvas size
+    this.real = on;
+  }
+
+  /** Prepares every realistic shader in the background, so the game does not freeze. They are kept, or they would have to be made again. */
+  warmUp() {
+    const all = this.warmScene = new THREE.Scene();
+    S.setReal(true);
+    for (const [id, k] of Object.entries(KINDS)) if (!k.recipe) all.add(makeLook({ kind: id, seed: 0 }));
+    all.add(mesh(ball, S.skyMat()), mesh(quad, S.shockMat('#fff')), mesh(quad, S.orbitMat()), mesh(quad, S.zoneMat()), new THREE.InstancedMesh(lump, S.worldMat({ t: 'lump', c: ['#fff'] }), 1));
+    S.setReal(false);
+    return this.r.compileAsync(all, this.cam);
+  }
+
+  /** How many lines of pixels to draw, whatever the size of the window. 0: match the screen, and draw less if it gets slow. */
+  setLines(lines) {
+    this.lines3d = lines; this.slow = 0;
+    this.quality = Math.min(devicePixelRatio, 2);
     this.resize();
   }
 
   resize() {
     const w = innerWidth, h = innerHeight;
+    if (this.lines3d) this.quality = this.lines3d / h;
     this.r.setPixelRatio(this.quality); this.r.setSize(w, h);
     this.r.getDrawingBufferSize(G.uRes.value);
     // Picture and depth are rebuilt together: resizing them in place leaves them out of step and draws nothing.
@@ -317,7 +349,7 @@ export class View {
   frame(w, real, dt, follow) {
     // Slow computer? Draw fewer pixels. (Before drawing: resizing wipes the canvas.)
     this.slow = this.slow * 0.97 + (real > 0.045 ? 0.03 : 0);
-    if (this.slow > 0.7 && this.quality > 0.7) { this.quality = Math.max(0.7, this.quality * 0.75); this.slow = 0; this.resize(); }
+    if (!this.lines3d && this.slow > 0.7 && this.quality > 0.7) { this.quality = Math.max(0.7, this.quality * 0.75); this.slow = 0; this.resize(); }
 
     const t = G.uTime.value += dt || real * 0.15, cam = this.cam;
     // lights and shadow casters

@@ -29,7 +29,7 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14" stroke-width="3.5"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14" stroke-width="3.5"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke-width="3.5"/></symbol>
-    <symbol id="i-full" viewBox="0 0 24 24"><path d="M3 5h18v12H3zM8 21h8M12 17v4"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></symbol>
   </svg>
 
   <div class="bar left game">
@@ -42,7 +42,7 @@
     <button id="t-orbits" class="round" aria-pressed="true" aria-label="Paths" title="Paths"><svg><use href="#i-orbit"/></svg></button>
     <button id="t-zone" class="round" aria-pressed="false" aria-label="Comfy zone" title="Comfy zone: just right for life"><svg><use href="#i-zone"/></svg></button>
     <button id="t-sound" class="round" aria-pressed="true" aria-label="Sound" title="Sound"><svg><use href="#i-sound"/></svg></button>
-    <button id="full" class="round" aria-label="Full screen" title="Full screen"><svg><use href="#i-full"/></svg></button>
+    <button id="gear" class="round" aria-label="Settings" title="Settings"><svg><use href="#i-gear"/></svg></button>
   </div>
 
   <div class="bar side game">
@@ -84,12 +84,16 @@
 
   <main id="menu">
     <h1>Star Playground</h1>
+    <p id="loading" role="status">Getting space ready...</p>
     <div class="choices">
       <button id="go-solar"><img alt=""><b>Our Solar System</b></button>
       <button id="go-random"><img alt=""><b>Surprise Me!</b></button>
       <button id="go-empty"><img alt=""><b>Empty Space</b></button>
     </div>
-    <button id="go-back" hidden><svg><use href="#i-play"/></svg>Keep playing</button>
+    <div class="below">
+      <button id="go-back" hidden><svg><use href="#i-play"/></svg>Keep playing</button>
+      <button id="go-settings"><svg><use href="#i-gear"/></svg>Settings</button>
+    </div>
   </main>
 
   <dialog id="album" closedby="any" aria-labelledby="album-title">
@@ -99,6 +103,12 @@
     <div id="album-secrets" class="stickers"></div>
     <h3>Things in space</h3>
     <div id="album-kinds" class="stickers"></div>
+  </dialog>
+  <dialog id="settings" closedby="any" aria-labelledby="settings-title">
+    <button id="settings-close" class="round small" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <h2 id="settings-title">Settings</h2>
+    <div id="options"></div>
+    <p id="hint" role="status"></p>
   </dialog>
   <noscript>Star Playground needs JavaScript.</noscript>
 </body>
