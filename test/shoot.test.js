@@ -69,3 +69,28 @@ test('a shot from a planet starts outside it, and what leaves space is taken awa
   for (let i = 0; i < 60; i++) w.update(DT);
   assert.ok(s.gone && !earth.gone && !w.bodies.some(b => b.shot));
 });
+
+test('aimed shots hit moving things, though gravity bends the way, and say so when they cannot', () => {
+  const w = new World(); w.add('yellow', 0, 0);
+  const goal = w.place('living', 0, 40), from = { x: -50, y: 0, z: 10 };
+  for (const [id, push] of [['ball', 10 ** -3.5], ['ball', KM300], ['earthshot', KM300], ['sunshot', KM300], ['sand', NEAR_LIGHT]]) {
+    const met = [], c = w.copy(), g = c.bodies.find(b => b.id === goal.id), plan = w.aim(id, from, goal, push);
+    c.on = (t, d) => { if (t === 'hit') met.push(d.target); };
+    const s = c.shoot(id, from, plan.dir, push);
+    for (let i = 0; i < 15 / DT && !met.length && !s.gone; i++) c.update(DT);
+    assert.ok(plan.hit && met[0] === g, `${id} at ${push} missed`);
+  }
+  assert.ok(w.bodies.length === 2 && w.t === 0, 'aiming changed the real world');
+  Object.assign(goal, { x: 40, z: 0, vx: 0, vz: 0 });
+  assert.equal(w.aim('sand', { x: -40, y: 0, z: 0 }, goal, NEAR_LIGHT).hit, false); // the star is in the way
+});
+
+test('loose rocks land on planets and moons, once, and warm them', () => {
+  for (const kind of ['living', 'moon', 'asteroid']) {
+    const hits = [], w = new World((t, d) => { if (t === 'pelt') hits.push(d.a); }), b = w.add(kind, 0, 0);
+    w.rocks.push({ x: -2, y: 0, z: 0, vx: 4, vy: 0, vz: 0, r: 0, m: 0, size: 0.2, icy: 0, spin: 0 });
+    for (let i = 0; i < 1 / DT; i++) w.update(DT);
+    assert.deepEqual(hits, [b]); assert.equal(w.rocks.length, 0);
+    assert.equal(b.hot > 0, kind !== 'asteroid');
+  }
+});

@@ -305,6 +305,7 @@ export class View {
       case 'gulp': this.burst(d.b, 40, 9, fire, { size: 0.9, life: 1.3, base: d.a }); this.ring3(d.b, 12, '#ffd98a', 0.8); d.a.wobble = 0.5; break;
       case 'hug': this.glow(d.a, 60, '#ffe9b8', 1.3); this.burst(d.a, 120, 18, [...d.a.skin.c, ...d.b.skin.c], { size: 1.5, life: 1.8 }); break;
       case 'bonk': this.burst(d.b, 26, 7, ['#ffb35c', '#fff0c0', '#8d7a6c'], { size: 0.45, life: 1, base: d.a }); this.ring3(d.b, 5, '#fff0c0', 0.6); break;
+      case 'pelt': this.burst(d.b, 8, 4, ['#ffb35c', '#fff0c0', '#8d7a6c'], { size: 0.3, life: 0.7, base: d.a }); this.ring3(d.b, 2.5, '#fff0c0', 0.4); break;
       case 'crash': this.glow(d.b, 22, '#ffb87a', 1); this.burst(d.b, 130, 9, [...fire, '#6b5a58', '#8d7a6c'], { size: 0.4, life: 3, base: d.a }); this.shake = 0.5; break;
       case 'ring': this.burst(d.b, 50, 3, ['#cfd3da', '#9aa0ab', '#f2f2ee'], { size: 0.35, life: 1.8, flat: 0.8, base: d.a }); break;
       case 'jump': this.ring3(d, 11, '#a8ffe6', 0.7); break;

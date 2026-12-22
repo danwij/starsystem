@@ -100,7 +100,7 @@ const WORDS = {
   supernova: ['KABOOM!', '#ff8a3d', 'big'], hypernova: ['ZZZAP!', '#c9a8ff', 'big'], whitenova: ['KA-BLAM!', '#c4ecff', 'big'], kilonova: ['BLING!', '#ffd23f', 'gold'],
   nova: ['POP!', '#8fe0ff', 'mid'], waves: ['WOBBLE!', '#6fd3ff', 'waves'], shred: ['SLURP!', '#ff9a7a', 'slurp'], gulp: ['GULP!', '#ffb03a', 'gulp'], hug: ['SMOOSH!', '#ffe27a', 'mid'],
   bonk: ['BONK!', '#ffb35c', 'small'], crash: ['CRASH!', '#ff9d5c', 'big'], ring: ['CRUMBLE!', '#d9e07a', 'mid'], jump: ['ZOOP!', '#48d6b4', 'whoosh'], flare: ['FWOOSH!', '#ffd84d', 'whoosh'],
-  radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], smash: ['SMASH!', '#ff9d5c', 'big'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
+  radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], smash: ['SMASH!', '#ff9d5c', 'big'], pelt: ['', '', 'small'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
 };
 let lastWord = 0;
 function onEvent(type, d) {
@@ -113,6 +113,7 @@ function onEvent(type, d) {
   const now = performance.now(), b = d.b || d, big = ['big', 'gold', 'waves'].includes(w[2]);
   if (!big && now - lastWord < 450) return;
   lastWord = now; play(w[2]);
+  if (!w[0]) return; // so many little rocks: a sound will do
   const s = view.screen(b); if (!s.on) return;
   const el = document.createElement('span');
   el.textContent = w[0]; el.style.cssText = `--c:${w[1]};left:${Math.max(160, Math.min(innerWidth - 160, s.x))}px;top:${Math.max(90, s.y - 60)}px;${big ? '' : 'font-size:44px;'}`;
@@ -178,9 +179,11 @@ function drawAim(x, y) {
 function fire(id, from, to) {
   const x = to.x - from.x, y = to.y - from.y, z = to.z - from.z, d = Math.hypot(x, y, z);
   if (d < 1e-6) return tip('Drag farther to aim!', 3000);
-  const b = world.shoot(id, from, { x: x / d, y: y / d, z: z / d }, push());
+  const plan = to.id && world.aim(id, from, to, push()); // let go on a thing: make sure to hit it
+  const b = world.shoot(id, from, plan?.dir || { x: x / d, y: y / d, z: z / d }, push());
   if (!b) return;
   play('whoosh'); showCard(id, b, false);
+  if (plan && !plan.hit) return tip(`${to.name} is too hard to hit from here! Try another speed or another place.`, 5000);
   const wait = 100 / (toSpeed(push()) * speed); // seconds to cross a good part of the screen
   if (speed) tip(wait < 0.5 ? 'Whoosh! Too fast to see? Slow down time!' : wait > 60 ? 'It is on its way! Speed up time to see it move.' : '', 5000);
 }

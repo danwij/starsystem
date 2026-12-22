@@ -8,12 +8,14 @@ export const DT = 1 / 120;
 export const MAX_BODIES = 70;
 const MAX_ROCKS = 900;
 export const EDGE = 700; // things that drift farther than this are gone
-const STRIDE = 0.5; // shots move at most this far at a time, so they cannot skip through a planet
+const STRIDE = 0.35; // shots move at most this far at a time, so they cannot skip through even the smallest thing
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const isStar = b => b.group === 'star';
 const sq = x => x * x;
+const AXES = ['x', 'y', 'z'], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], toXYZ = ([x, y, z]) => ({ x, y, z });
+const AIM_STEPS = 8000; // shortcut: aiming gives up after this much trying, so the picture never freezes for long. Aim in a worker if slow shots need more
 
 export class World {
   constructor(on = () => {}) { this.on = on; this.clear(); }
@@ -80,6 +82,65 @@ export class World {
       vx: (from.vx || 0) + dir.x * v, vy: (from.vy || 0) + dir.y * v, vz: (from.vz || 0) + dir.z * v });
   }
 
+  /** Everything as it is now, to try things out in without anyone noticing. */
+  copy() { return Object.assign(new World(), { bodies: this.bodies.map(b => ({ ...b })), t: this.t, show: this.show, tick: this.tick, seq: this.seq }); }
+
+  /**
+   * Which way to shoot (see shoot) to hit `goal`, which moves, while gravity bends the path.
+   * Tries shots in a copy of the world and corrects by how far they miss. hit: false if no way was found; then dir is only a good guess.
+   */
+  aim(id, from, goal, push) {
+    const v = toSpeed(push), rel = (p, t = 0) => AXES.map(k => p[k] - from[k] - (from['v' + k] || 0) * t);
+    let left = AIM_STEPS;
+    // Where will the goal be by the time a straight shot gets there?
+    const w = this.copy(), g = w.bodies.find(b => b.id === goal.id);
+    let t = 0, A = rel(g);
+    while (Math.hypot(...A) > v * t && !g.gone && left-- > AIM_STEPS / 2) { w.update(DT); t += DT; A = rel(g, t); }
+    const far = Math.hypot(...A), first = A.map(x => x / far), fine = (SHOTS[id].r ?? KINDS[SHOTS[id].kind].r) + goal.r;
+
+    const attempt = dir => {
+      const w = this.copy(), g = w.bodies.find(b => b.id === goal.id), s = w.shoot(id, from, toXYZ(dir), push);
+      if (!s) return null;
+      let near = Infinity, miss, hit = false;
+      w.on = (_, d) => { const met = [d?.shot || d?.a, d?.target || d?.b]; hit ||= met.includes(s) && met.includes(g); };
+      w.collide = () => {
+        left--;
+        const d = dist(s, g);
+        if (!s.gone && !g.gone && d < near) {
+          near = d;
+          const r = AXES.map(k => s[k] - g[k]), u = AXES.map(k => s['v' + k] - g['v' + k]), k = dot(r, u) / (dot(u, u) || 1);
+          miss = r.map((x, i) => x - u[i] * k); // how far off it would pass, flying straight on
+        }
+        World.prototype.collide.call(w);
+        hit ||= g.group === 'worm' && d < g.r * 0.8; // see meet: flying in is reported without saying who did
+      };
+      for (let T = t * 1.5 + 1; T > 0 && !hit && !s.gone && !g.gone && left > 0; T -= DT) w.update(DT);
+      return { dir, hit, miss, off: Math.hypot(...miss) };
+    };
+
+    let best = null;
+    // The second and later tries start off to one side, to get around something in the way.
+    for (const [side, up] of [[0, 0], [0.4, 0], [-0.4, 0], [0, 0.4], [0, -0.4]]) {
+      A = [first[0] - first[2] * side, first[1] + up, first[2] + first[0] * side].map(x => x * far);
+      let J = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], last = null, dA; // J: how to move the aim for a given miss, learned on the way (Broyden's method)
+      for (let i = 0; i < 12 && left > 0; i++) {
+        const size = Math.hypot(...A), now = attempt(A.map(x => x / size));
+        if (!now) return { dir: toXYZ(first), hit: false };
+        if (now.hit && !(best?.off < now.off)) best = now;
+        if (now.hit && now.off < fine * 0.2) break; // well inside, so small differences do not matter
+        if (last) {
+          const y = now.miss.map((x, k) => x - last.miss[k]), Jy = J.map(r => dot(r, y)), sJ = AXES.map((_, c) => dot(dA, J.map(r => r[c]))), q = dot(dA, Jy);
+          if (Math.abs(q) > 1e-9) J = J.map((r, a) => r.map((x, c) => x + (dA[a] - Jy[a]) * sJ[c] / q));
+        }
+        dA = J.map(r => -dot(r, now.miss));
+        const k = Math.min(1, size * 0.4 / Math.hypot(...dA));
+        dA = dA.map(x => x * k); A = A.map((x, i) => x + dA[i]); last = now;
+      }
+      if (best) break;
+    }
+    return { dir: toXYZ(best?.dir || first), hit: Boolean(best) };
+  }
+
   settle(b) {
     b.shot = null; // from now on it is just a thing in space
     if (b.fixed) return;
@@ -114,7 +175,7 @@ export class World {
     for (let left = dt; left > 0;) {
       const shots = this.bodies.filter(b => b.shot), fastest = Math.max(0, ...shots.map(b => Math.hypot(b.vx, b.vy, b.vz)));
       const part = Math.min(left, STRIDE / fastest);
-      step(this.bodies, this.rocks, part);
+      step(this.bodies, this.rocks, part, (p, b) => this.pelt(p, b));
       this.collide();
       for (const b of shots) if (!b.gone) this.edge(b);
       left -= part;
@@ -328,6 +389,12 @@ export class World {
       });
     }
     return true;
+  }
+
+  /** A loose rock lands on b. */
+  pelt(p, b) {
+    this.on('pelt', { a: b, b: p });
+    if (b.group === 'planet' || b.group === 'moon') b.hot = Math.max(b.hot, 0.12);
   }
 
   /** A shot hits something. Returns false if the bigger one, a, survives: then the usual rules apply. */

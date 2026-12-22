@@ -19,8 +19,8 @@ export const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a
 
 export const isCompact = b => b.group === 'dead' || b.group === 'hole';
 
-/** Advance bodies (fully interacting) and rocks (massless, only pulled) by dt. */
-export function step(bodies, rocks, dt) {
+/** Advance bodies (fully interacting) and rocks (massless, only pulled) by dt. Calls land(rock, body) when a rock hits something. */
+export function step(bodies, rocks, dt, land = () => {}) {
   const n = bodies.length;
   for (const b of bodies) b.ax = b.ay = b.az = 0;
   for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
@@ -47,16 +47,17 @@ export function step(bodies, rocks, dt) {
   }
   if (!rocks.length) return;
   // Same formula as pull(), on flat numbers: hundreds of rocks times dozens of bodies has to be quick.
-  const heavy = bodies.filter(b => b.m), h = new Float64Array(heavy.length * 6);
-  heavy.forEach((b, i) => h.set([b.x, b.y, b.z, b.m, b.reach * b.reach, b.r * b.r], i * 6));
+  const solid = bodies.filter(b => b.m || b.group === 'moon' || b.group === 'rock'), h = new Float64Array(solid.length * 6);
+  solid.forEach((b, i) => h.set([b.x, b.y, b.z, b.m, b.reach * b.reach, b.r * b.r], i * 6));
   for (const p of rocks) {
+    if (p.dead) continue;
     const { x, y, z } = p;
     let ax = 0, ay = 0, az = 0;
     for (let i = 0; i < h.length; i += 6) {
       const dx = h[i] - x, dy = h[i + 1] - y, dz = h[i + 2] - z, reach2 = h[i + 4];
       const d2 = dx * dx + dy * dy + dz * dz;
       if (reach2 && d2 > reach2) continue;
-      if (d2 < h[i + 5]) { p.dead = true; break; }
+      if (d2 < h[i + 5]) { p.dead = true; land(p, solid[i / 6]); break; }
       const w = reach2 ? 1 - (d2 / reach2) ** 6 : 1, k = h[i + 3] / (d2 + SOFT) * w / Math.sqrt(d2);
       ax += dx * k; ay += dy * k; az += dz * k;
     }
