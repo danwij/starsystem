@@ -2,7 +2,7 @@
 // Knows nothing about graphics; it reports what happened through `on(type, data)`.
 import { KINDS, SHOTS } from './catalog.js';
 import { step, orbit, dist, pull, parentOf, isCompact } from './physics.js';
-import { crashEnergy, hold, toSpeed } from './real.js';
+import { crashEnergy, hold, realLight, toSpeed } from './real.js';
 
 export const DT = 1 / 120;
 export const MAX_BODIES = 70;
@@ -30,7 +30,7 @@ export class World {
     const k = KINDS[kind];
     const b = {
       id: ++this.seq, kind, x, y: 0, z, vx: 0, vy: 0, vz: 0, ax: 0, ay: 0, az: 0,
-      seed: Math.random() * 50, age: 0, heat: k.skin.heat || 0, fed: 0, novas: 0, ring: 0, aurora: 0, hot: 0,
+      seed: Math.random() * 50, age: 0, heat: k.skin.heat || 0, fed: 0, novas: 0, ring: 0, aurora: 0, hot: 0, temp: k.temps?.[0],
       ...this.traits(kind), ...extra,
     };
     this.bodies.push(b);
@@ -39,7 +39,7 @@ export class World {
 
   traits(kind) {
     const k = KINDS[kind];
-    return { kind, name: k.name, group: k.group, m: k.m, r: k.r, size: k.r, warm: k.warm || 0, reach: k.reach || 0,
+    return { kind, name: k.name, group: k.group, m: k.m, r: k.r, size: k.r, warm: k.warm || 0, reach: k.reach || 0, temps: k.temps,
       fixed: k.group === 'cloud' || k.group === 'sky' || k.group === 'worm', skin: k.skin };
   }
 
@@ -181,12 +181,31 @@ export class World {
     return s;
   }
 
+  /** The temperature (kelvin) a world ends up with if it stays where it gets s starlight. */
+  restTemp(b, s = this.heatAt(b)) {
+    const [, lit, dark] = b.temps;
+    if (b.kind === 'living' && s > 0.4 && s < 2) return lit * s ** 0.05; // oceans and air work like a thermostat
+    return (lit ** 4 * realLight(s) + dark ** 4) ** 0.25; // what comes in has to go out, and that grows with the 4th power
+  }
+
+  /** For ready-made systems: every world has been there for ages. */
+  evenOut() { for (const b of this.bodies) if (b.temps) b.temp = this.restTemp(b); }
+
   weather(b, stars, dt, show) {
-    const s = b.sun = this.heatAt(b, stars), k = KINDS[b.kind];
+    const s = b.sun = this.heatAt(b, stars), k = KINDS[b.kind], rest = this.restTemp(b, s);
+    b.temp += (rest - b.temp) * (1 - Math.exp(-show / 8));
+    if (b.hot) b.temp = Math.max(b.temp, 2000 * b.hot ** 20); // only the very biggest hits heat a whole world
+    const T = b.temp, former = b.kind === 'lava' ? T < 900 : b.kind === 'ice' && T > 273;
+    if (former !== Boolean(b.former)) {
+      b.former = former;
+      if (b.name.endsWith(k.name)) b.name = former ? `Former ${k.name}` : k.name; // a name of its own stays
+      this.on('changed', b);
+    }
     // heat: -1 frozen, 0 normal, 1 dried out, 2 melted
-    let goal = k.skin.heat || 0;
-    if (!k.gas && s > 7) goal = 2;
-    else if (b.kind === 'living') goal = s < 0.4 ? -1 : s > 2 ? 1 : 0;
+    let goal = 0;
+    if (!k.gas && T > 900) goal = Math.min(2, 1 + (T - 900) / 250);
+    else if (b.kind === 'living') goal = T < 273 ? Math.max(-1, (T - 273) / 50) : Math.min(1, Math.max(0, (T - 310) / 40));
+    else if (b.skin.t === 'ice') goal = Math.min(1, Math.max(0, (T - 273) / 30)); // here 1 is all water
     if (b.hot) goal = Math.max(goal, b.hot * 2);
     b.heat += Math.max(-show * 0.5, Math.min(show * 0.5, goal - b.heat));
     if (b.held) return;
@@ -195,7 +214,7 @@ export class World {
       b.comfy = s > 0.5 && s < 1.25 ? (b.comfy || 0) + dt : 0;
       if (b.comfy > 12) this.found('life', b);
     }
-    if (b.heat > 1.9 && !k.skin.heat && !b.hot) this.found('melt', b);
+    if (b.heat > 1.9 && rest > 900 && !k.skin.heat && !b.hot) this.found('melt', b);
     b.boil = k.gas && s > 4.5;
     if (b.boil) this.found('hotgiant', b);
   }
@@ -299,7 +318,7 @@ export class World {
       a.r = Math.min(2.4, Math.cbrt(r ** 3 + b.r ** 3)); a.hot = 1; a.reach = Math.max(a.reach, a.r * 6);
       this.after(3, () => {
         if (a.gone) return;
-        const m = this.add('moon', a.x + a.r * 2.6, a.z, { y: a.y, size: 0.05, r: a.r * 0.3 });
+        const m = this.add('moon', a.x + a.r * 2.6, a.z, { y: a.y, size: 0.05, r: a.r * 0.3, temp: a.temp });
         if (m) { orbit(m, this.bodies); this.found('impact', a); }
       });
     }

@@ -68,3 +68,35 @@ test('only heavy stars can explode', () => {
   assert.ok(w.canExplode(w.add('blue', 0, 0)));
   for (const k of ['yellow', 'reddwarf', 'browndwarf']) assert.ok(!w.canExplode(w.add(k, 90, 0)), k);
 });
+
+const temp = (kind, x, seconds, star = 'yellow') => run(w => { if (star) w.place(star, 0, 0); return w.place(kind, x, 0); }, seconds).extra;
+
+test('a lava world far from any star cools down to its resting temperature and gets a new name', () => {
+  const early = temp('lava', 0, 1, null), late = temp('lava', 0, 90, null);
+  assert.ok(early.temp > 1200 && early.name === 'Lava World');
+  assert.ok(Math.abs(late.temp - 40) < 1, late.temp);
+  assert.equal(late.name, 'Former Lava World'); assert.ok(late.heat < 0.01);
+  assert.equal(temp('lava', 12, 30).name, 'Lava World');
+});
+
+test('an ice world near a star thaws, gets a new name, and gets the old one back in the cold', () => {
+  const { w, extra: b } = run(x => { x.place('yellow', 0, 0); return x.place('ice', 20, 0); }, 20);
+  assert.equal(b.name, 'Former Ice World'); assert.ok(b.heat > 0.3, 'it should look melted');
+  w.remove(w.bodies[0]);
+  for (let i = 0; i < 20 / DT; i++) w.update(DT);
+  assert.equal(b.name, 'Ice World'); assert.ok(b.heat < 0.01, 'it should look frozen');
+  const own = run(x => { x.place('yellow', 0, 0); return x.add('ice', 20, 0, { name: 'Bloop' }); }, 20).extra;
+  assert.ok(own.former && own.name === 'Bloop');
+});
+
+test('closer to a star is hotter, all the way', () => {
+  const w = new World(), b = w.add('rocky', 0, 0);
+  let last = 0;
+  for (let s = 0; s < 45; s += 0.01) { const T = w.restTemp(b, s); assert.ok(T >= last && T < 4500, `${T} at ${s}`); last = T; }
+});
+
+test('only a star gives the Meltdown sticker, not a crash', () => {
+  const { w, seen } = run(x => x.place('b_crash', 0, 0), 25);
+  assert.ok(seen.has('impact') && !seen.has('melt'));
+  assert.ok(w.bodies.some(b => b.group === 'moon'));
+});

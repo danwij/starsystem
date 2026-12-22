@@ -125,16 +125,24 @@ const showSpeak = () => { $('speak').hidden = !voices().length; };
 window.speechSynthesis?.addEventListener('voiceschanged', showSpeak); showSpeak();
 
 function showCard(id, b, go) {
-  const k = info(id);
+  const k = info(id), kind = b?.former ? `Former ${k.name}` : k.name;
   card = { id, b }; follow = go && b && b.group !== 'sky' ? b : null;
   setPic($('card-pic'), id);
   $('card-name').textContent = b?.name || k.name;
-  $('card-kind').textContent = b && b.name !== k.name ? k.name : ''; $('card-kind').hidden = !$('card-kind').textContent;
-  $('card-fact').textContent = (b?.kind === id && b.fact) || k.fact;
+  $('card-kind').textContent = b && b.name !== kind ? kind : ''; $('card-kind').hidden = !$('card-kind').textContent;
+  $('card-fact').textContent = (b?.kind === id && b.fact) || (b?.former ? k.former : k.fact);
+  showTemp();
   $('grow').hidden = !b || !world.canGrow(b);
   $('flare').hidden = !(b?.group === 'star' || b?.kind === 'magnetar'); $('flare').textContent = b?.kind === 'magnetar' ? 'Tickle it!' : 'Burp fire!';
   $('explode').hidden = !b || !world.canExplode(b); $('remove').hidden = !b;
   $('card').hidden = false; $('card').scrollTop = 0;
+}
+const degrees = new Intl.NumberFormat('en', { style: 'unit', unit: 'celsius', maximumFractionDigits: 0, signDisplay: 'negative' });
+/** Called for every picture, as worlds warm up and cool down while you watch. */
+function showTemp() {
+  const el = $('card-temp'), T = card?.b?.temp, text = T ? `Temperature: ${degrees.format(T - 273.15)}` : '';
+  el.hidden = !text;
+  if (el.textContent !== text) el.textContent = text;
 }
 function closeCard() { card = follow = null; $('card').hidden = true; window.speechSynthesis?.cancel(); }
 
@@ -149,7 +157,7 @@ $('explode').onclick = () => { world.boom(card.b); $('grow').hidden = $('explode
 $('remove').onclick = () => { const { b } = card; closeCard(); onEvent('burst', b); world.remove(b); if (b.pair) { const o = world.bodies.find(x => x.id === b.pair); if (o) world.remove(o); } };
 $('speak').onclick = () => {
   speechSynthesis.cancel();
-  const s = new SpeechSynthesisUtterance(`${$('card-name').textContent}. ${$('card-fact').textContent}`);
+  const s = new SpeechSynthesisUtterance(`${$('card-name').textContent}. ${$('card-fact').textContent} ${$('card-temp').textContent}`);
   s.voice = voices()[0]; s.lang = s.voice.lang; s.rate = 0.9; s.pitch = 1.1; speechSynthesis.speak(s);
 };
 
@@ -411,6 +419,7 @@ function loop(now) {
   while (saved >= DT && steps < 32) { world.update(DT * pace, DT); saved -= DT; steps++; }
   if (steps === 32) saved = 0;
   if (card?.b?.gone) closeCard();
+  showTemp();
   view.frame(world, real, steps * DT, follow, pace);
   drawLabels();
 }

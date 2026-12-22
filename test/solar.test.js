@@ -3,6 +3,16 @@ import assert from 'node:assert/strict';
 import { run } from './run.js';
 import { solar } from '../src/systems.js';
 import { dist } from '../src/physics.js';
+import { World } from '../src/world.js';
+
+test('worlds have about their real average temperature, and keep it', () => {
+  const real = { Mercury: 167, Venus: 464, Earth: 15, Mars: -63, Ceres: -105, Jupiter: -108, Saturn: -139, Uranus: -197, Neptune: -201, Pluto: -229, 'The Moon': -23, Titan: -179, Triton: -235, Io: -163, Europa: -171 };
+  const start = new World(); solar(start);
+  for (const w of [start, run(solar, 43).w]) for (const [n, c] of Object.entries(real)) {
+    const T = w.bodies.find(b => b.name === n).temp - 273.15;
+    assert.ok(Math.abs(T - c) < (n === 'Mercury' ? 60 : 16), `${n} is ${T}, not ${c}`); // Mercury's oval path really makes it swing
+  }
+});
 
 test('our solar system stays together for 10 Earth years', () => {
   const { w } = run(solar, 430);

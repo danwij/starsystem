@@ -1,10 +1,11 @@
 // Ready-made star systems: ours, and a random one.
+import { KINDS } from './catalog.js';
 import { orbit } from './physics.js';
 
 const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 
-// name, kind, distance, orbit {ecc, tilt}, overrides, moons [name, distance, radius, colours, dir]
+// name, kind, distance, orbit {ecc, tilt}, overrides, moons [name, distance, radius, colours, dir, fact, temps (see catalog.js)]
 // Order, relative sizes, tilts, spin directions, moons and oval orbits follow the real ones; scales are squeezed.
 const GREY = ['#85858f', '#aeb0b8', '#d9dadd'], ICY = ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'];
 const SOLAR = [
@@ -19,10 +20,10 @@ const SOLAR = [
     ['Ganymede', 7.2, 0.55, ['#8a7a68', '#b5a48c', '#dccfb8'], 1, 'The biggest moon in the solar system. It is bigger than Mercury!'],
     ['Callisto', 8.5, 0.5, ['#55483f', '#7d6b5c', '#b8a58f'], 1, 'One of the most cratered places we know.']]],
   ['Saturn', 'ringed', 114, { ecc: 0.04, tilt: 0.04 }, { reach: 16, spin: 1.4, fact: 'The planet with the brightest rings. It is so light that it would float in a giant bathtub!' }, [
-    ['Titan', 8.8, 0.55, ['#c07f2c', '#dda044', '#f0c47a'], 1, 'A moon with thick orange air and lakes, but not of water!'],
+    ['Titan', 8.8, 0.55, ['#c07f2c', '#dda044', '#f0c47a'], 1, 'A moon with thick orange air and lakes, but not of water!', [94, 298, 25]],
     ['Enceladus', 6.9, 0.3, ICY, 1, 'A tiny icy moon that sprays water into space!']]],
   ['Uranus', 'icegiant', 144, { ecc: 0.03 }, { reach: 9, r: 2.1, spin: -0.8, skin: { t: 'bands', c: ['#7fd6d8', '#9be6e4', '#b6f0ec', '#8cdedd', '#74c8cc'], n: 3, tilt: 1.7, ring: ['#6f8a92', '#93aeb4', '#5b737c'], thin: 1 }, fact: 'This planet rolls around the Sun on its side!' }, [['Titania', 4.7, 0.35, GREY, 1, 'The biggest moon of Uranus.']]],
-  ['Neptune', 'icegiant', 168, {}, { reach: 9, spin: 0.9, fact: 'The farthest planet. Its winds are the fastest in the solar system!' }, [['Triton', 4.7, 0.4, ICY, -1, 'This moon goes around the wrong way!']]],
+  ['Neptune', 'icegiant', 168, {}, { reach: 9, spin: 0.9, fact: 'The farthest planet. Its winds are the fastest in the solar system!' }, [['Triton', 4.7, 0.4, ICY, -1, 'This moon goes around the wrong way!', [38, 177, 10]]]],
   ['Pluto', 'dwarf', 212, { ecc: 0.15, tilt: 0.3 }, { fact: 'A dwarf planet with a big icy heart on it. A year here is 248 Earth years!' }, [['Charon', 1.9, 0.33, GREY, 1, 'Half as wide as Pluto! They always show each other the same face.']]],
 ];
 
@@ -33,9 +34,9 @@ export function solar(w) {
     const p = w.add(kind, Math.cos(a) * far, Math.sin(a) * far, { name, home: true, ...extra, size: extra.r });
     p.size = p.r;
     orbit(p, w.bodies, [], o);
-    for (const [mn, md, r, c, dir, fact] of moons) {
+    for (const [mn, md, r, c, dir, fact, temps = KINDS[c === ICY ? 'ice' : 'moon'].temps] of moons) {
       const ma = rand(0, 6.283);
-      const m = w.add('moon', p.x + Math.cos(ma) * md, p.z + Math.sin(ma) * md, { name: mn, r, size: r, fact, skin: { t: c === ICY ? 'ice' : 'rock', c } });
+      const m = w.add('moon', p.x + Math.cos(ma) * md, p.z + Math.sin(ma) * md, { name: mn, r, size: r, fact, temps, skin: { t: c === ICY ? 'ice' : 'rock', c } });
       orbit(m, w.bodies, [], { dir });
     }
   }
@@ -44,6 +45,7 @@ export function solar(w) {
   w.belt(sun, 188, 222, 260, 1);
   const c = w.add('comet', 106, -64, { y: 45, name: 'Halley’s Comet', fact: 'It visits us every 76 years. The next time is in 2061!' });
   orbit(c, w.bodies, [], { ecc: 0.8, tilt: 0.3, dir: -1 }); // Halley really does go round backwards
+  w.evenOut();
 }
 
 const FRONT = ['Zib', 'Bloop', 'Mira', 'Kra', 'Nova', 'Pim', 'Glo', 'Tuk', 'Wob', 'Sol', 'Fizz', 'Lumi', 'Dor', 'Quo', 'Snor'];
@@ -89,5 +91,6 @@ export function surprise(w) {
   }
   if (Math.random() < 0.6) { const c = w.add('comet', d * 0.8, -d * 0.4, { name: sillyName() }); if (c) w.settle(c); }
   if (Math.random() < 0.4) w.add(pick(['nursery', 'darkcloud', 'planetary']), -d * 1.1, -d * 0.7, { y: -20 });
+  w.evenOut();
   return main.name;
 }

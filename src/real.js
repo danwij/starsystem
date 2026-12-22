@@ -41,6 +41,13 @@ export function crashEnergy(a, b) {
   return energy(Math.min(massOf(a), massOf(b)), push);
 }
 
+/**
+ * Starlight at the matching place in real space, from the light in the game (Earth gets 1 in both).
+ * Beyond Earth, real distances are about the squeezed ones squared: that puts Mars to Pluto where they belong.
+ * Closer in the two are nearly the same, until right next to the star, where worlds melt in the game: there it shoots up.
+ */
+export const realLight = s => s < 1 ? s ** 2 : s < 6.3 ? s ** 1.27 : s < 7 ? 10.35 * (s / 6.3) ** 33 : Math.min(46000, 335 * (s / 7) ** 2.8);
+
 export function speedText(push) {
   const part = push / Math.sqrt(1 + push * push);
   if (part < 0.01) return `${Number((part * C_KMS).toPrecision(2)).toLocaleString('en')} km per second`;

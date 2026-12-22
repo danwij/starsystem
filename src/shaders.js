@@ -153,6 +153,8 @@ void main(){
   } else if(uType==3){
     c=blend(uC[0],uC[1],uC[2],h); wet=.3;
     c=mix(c,uC[3]*.8,(1.-smoothstep(.004,.02,abs(fbm(q*2.7+5.)-.5)))*.85);
+    float sea=step(.001,dry)*(1.-smoothstep(-.015,.015,h+(fine(q*8.)-.5)*.1-mix(.2,.85,dry))); // floes shrink as it melts
+    c=mix(c,mix(vec3(.03,.13,.32),vec3(.1,.36,.58),smoothstep(.3,.7,h)),sea); wet=mix(wet,1.,sea);
   } else if(uType==4){
     c=blend(uC[0],uC[1],uC[2],fine(vec3(q.x*1.2+uTime*.03,q.y*3.6+fbm(q*1.5)*2.,q.z*1.2))); air=uC[2]*.8;
   } else {
@@ -206,6 +208,7 @@ void main(){
   } else if(uType==3){
     float n=fbm(q*2.2); c=n<.42?uC[0]:n<.58?uC[1]:uC[2];
     if(abs(fbm(q*2.7+5.)-.5)<.014) c=uC[3];
+    if(uHeat>0. && n<mix(.2,.85,min(uHeat,1.))){ c=n<.5?vec3(.12,.44,.76):vec3(.25,.63,.88); sea=true; } // floes shrink as it melts
   } else if(uType==4){
     float n=fbm(vec3(q.x*1.2+uTime*.03,q.y*3.6+fbm(q*1.5)*2.,q.z*1.2)); c=n<.44?uC[0]:n<.58?uC[1]:uC[2];
   } else {

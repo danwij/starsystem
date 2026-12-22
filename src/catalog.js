@@ -5,6 +5,8 @@
 //   m     mass (pull)            r     radius
 //   warm  distance at which a planet gets as much heat as Earth does (stars only)
 //   reach a planet's pull fades to nothing at this distance (see physics.js)
+//   temps temperatures in kelvin: [when put down, what sunlight like Earth's makes of it (air and colour count), without any star]
+//   former  what to say about it when it is too cold for lava or too warm for ice
 //   next  what "Grow older" turns it into
 
 export const TABS = [
@@ -14,7 +16,7 @@ export const TABS = [
 
 const star = (tab, name, m, r, warm, c, fact, more) => ({ tab, name, group: 'star', m, r, warm, skin: { t: 'star', c }, fact, ...more });
 const dead = (name, m, r, warm, skin, fact, more) => ({ tab: 'weird', name, group: 'dead', m, r, warm, skin, fact, ...more });
-const planet = (name, m, r, skin, fact, more) => ({ tab: 'planets', name, group: 'planet', m, r, reach: Math.max(5, r * 6), skin, fact, ...more });
+const planet = (name, m, r, temps, skin, fact, more) => ({ tab: 'planets', name, group: 'planet', m, r, temps, reach: Math.max(5, r * 6), skin, fact, ...more });
 
 export const KINDS = {
   // ---------- stars: colours run from cool red to hot blue, like real ones ----------
@@ -58,31 +60,31 @@ export const KINDS = {
     fact: 'A shortcut through space! Nobody has ever found one. So far it is only an idea from maths.' },
 
   // ---------- planets ----------
-  rocky: planet('Rocky World', 6, 0.9, { t: 'rock', c: ['#6f6a70', '#96908f', '#bdb5aa'] },
+  rocky: planet('Rocky World', 6, 0.9, [440, 273, 35], { t: 'rock', c: ['#6f6a70', '#96908f', '#bdb5aa'] },
     'A bare ball of rock full of craters, a bit like Mercury.'),
-  living: planet('Living World', 60, 1.4, { t: 'living', c: ['#1f6fc2', '#3fa0e0', '#e9cf8a', '#4fae4e', '#8a7a55'], tilt: 0.41 },
+  living: planet('Living World', 60, 1.4, [288, 288, 36], { t: 'living', c: ['#1f6fc2', '#3fa0e0', '#e9cf8a', '#4fae4e', '#8a7a55'], tilt: 0.41 },
     'A world with oceans, land and air, like our Earth. Not too hot, not too cold!', { air: 1, reach: 7 }),
-  desert: planet('Desert World', 18, 1.05, { t: 'rock', c: ['#a8472a', '#d0693a', '#e89a5e'], caps: 1, tilt: 0.44 },
+  desert: planet('Desert World', 18, 1.05, [210, 268, 30], { t: 'rock', c: ['#a8472a', '#d0693a', '#e89a5e'], caps: 1, tilt: 0.44 },
     'Dry, dusty and rusty red, like Mars. Its dust storms can cover the whole planet!'),
-  cloudy: planet('Cloudy World', 50, 1.3, { t: 'cloudy', c: ['#c98a3c', '#e6b45c', '#f7dda0'] },
+  cloudy: planet('Cloudy World', 50, 1.3, [737, 585, 45], { t: 'cloudy', c: ['#c98a3c', '#e6b45c', '#f7dda0'] },
     'Thick clouds trap the heat like a blanket. Venus is hot enough to melt lead!', { air: 1 }),
-  lava: planet('Lava World', 14, 1.2, { t: 'rock', c: ['#3a2430', '#53303a', '#6e4044'], heat: 2 },
-    'So close to its star that the rock melts into a sea of lava!'),
-  ice: planet('Ice World', 9, 1.1, { t: 'ice', c: ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'] },
-    'Covered in ice. There may be a secret ocean hiding underneath!'),
-  eyeball: planet('Eyeball World', 50, 1.3, { t: 'eyeball', c: ['#2f86cf', '#58a65a', '#c8a56a', '#e3f4fa'] },
+  lava: planet('Lava World', 14, 1.2, [1500, 280, 40], { t: 'rock', c: ['#3a2430', '#53303a', '#6e4044'], heat: 2 },
+    'So close to its star that the rock melts into a sea of lava!', { former: 'It cooled down! The sea of lava turned into hard, dark rock.' }),
+  ice: planet('Ice World', 9, 1.1, [100, 224, 30], { t: 'ice', c: ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'] },
+    'Covered in ice. There may be a secret ocean hiding underneath!', { former: 'It got too warm! The ice is melting into one big ocean.' }),
+  eyeball: planet('Eyeball World', 50, 1.3, [265, 265, 36], { t: 'eyeball', c: ['#2f86cf', '#58a65a', '#c8a56a', '#e3f4fa'] },
     'One side always looks at its star. The ice melts there and makes an eye! Scientists think these could be real.', { locked: 1, air: 1 }),
-  gas: planet('Gas Giant', 200, 2.9, { t: 'bands', c: ['#b8794a', '#e5b987', '#f6e3c0', '#cf9460', '#d4553a'], n: 11, spot: 1 },
+  gas: planet('Gas Giant', 200, 2.9, [165, 342, 110], { t: 'bands', c: ['#b8794a', '#e5b987', '#f6e3c0', '#cf9460', '#d4553a'], n: 11, spot: 1 },
     'A huge ball of gas with no ground to stand on, like Jupiter. Its storms can be bigger than Earth!', { gas: 1, air: 1 }),
-  ringed: planet('Ringed Giant', 110, 2.8, { t: 'bands', c: ['#d9b36c', '#efd391', '#f8e8b8', '#e4c27c', '#caa05c'], n: 9, tilt: 0.47, ring: ['#cdb07a', '#efe0b0', '#a98f66'] },
+  ringed: planet('Ringed Giant', 110, 2.8, [134, 406, 85], { t: 'bands', c: ['#d9b36c', '#efd391', '#f8e8b8', '#e4c27c', '#caa05c'], n: 9, tilt: 0.47, ring: ['#cdb07a', '#efe0b0', '#a98f66'] },
     'A giant with beautiful rings, like Saturn. The rings are billions of pieces of ice and rock!', { gas: 1, air: 1 }),
-  icegiant: planet('Ice Giant', 80, 2, { t: 'bands', c: ['#3a78d6', '#4f93e8', '#6db0f2', '#4587df', '#2f62b8'], n: 5, spot: 1 },
+  icegiant: planet('Ice Giant', 80, 2, [74, 245, 66], { t: 'bands', c: ['#3a78d6', '#4f93e8', '#6db0f2', '#4587df', '#2f62b8'], n: 5, spot: 1 },
     'Cold, blue and windy, like Neptune. Deep inside it may rain diamonds!', { gas: 1, air: 1 }),
-  dwarf: planet('Dwarf Planet', 3, 0.65, { t: 'rock', c: ['#a07a62', '#cfae90', '#f3e4d0'], caps: 1 },
+  dwarf: planet('Dwarf Planet', 3, 0.65, [44, 262, 20], { t: 'rock', c: ['#a07a62', '#cfae90', '#f3e4d0'], caps: 1 },
     'A small round world that shares its path with lots of other things, like Pluto.'),
-  moon: { tab: 'planets', name: 'Moon', group: 'moon', m: 0, r: 0.42, skin: { t: 'rock', c: ['#85858f', '#aeb0b8', '#d9dadd'] },
+  moon: { tab: 'planets', name: 'Moon', group: 'moon', m: 0, r: 0.42, temps: [250, 250, 25], skin: { t: 'rock', c: ['#85858f', '#aeb0b8', '#d9dadd'] },
     fact: 'Put it next to a planet and it goes around and around. But not TOO close!' },
-  rogue: planet('Lost Planet', 22, 1.5, { t: 'bands', c: ['#28405e', '#34557a', '#486f96', '#2f4c6e', '#1e3049'], n: 5 },
+  rogue: planet('Lost Planet', 22, 1.5, [50, 260, 50], { t: 'bands', c: ['#28405e', '#34557a', '#486f96', '#2f4c6e', '#1e3049'], n: 5 },
     'A planet with no star! It got kicked out of its home and drifts alone in the dark.', { drift: 1, air: 1 }),
 
   // ---------- small stuff ----------

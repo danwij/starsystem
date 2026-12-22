@@ -46,13 +46,14 @@ The builds are not code-signed, so Windows shows a SmartScreen warning the first
 
 ## What is real and what is squeezed
 
-Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons. Shots too: their speed on the Earth-to-Sun scale (light takes 8 minutes), their energy by Einstein's formula, and whether that is enough to break a world apart for good (`src/real.js`).
+Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, planet temperatures (starlight, colour, air and heat from inside, in balance with what they radiate away), the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons. Shots too: their speed on the Earth-to-Sun scale (light takes 8 minutes), their energy by Einstein's formula, and whether that is enough to break a world apart for good (`src/real.js`).
 
 Squeezed so it fits a screen and a child's patience:
 
 - Sizes, distances and times are compressed. Planets are far too big for their orbits.
 - Planets pull harder than they should, so moons can orbit on screen; in return their pull stops at a set reach (`src/physics.js`).
 - Explosions and glowing craters keep their own pace when time is slowed down, or they would last for days.
+- Temperatures use the real distance that belongs to a squeezed one (`realLight` in `src/real.js`), and worlds warm up or cool down in about a minute instead of thousands of years or more.
 - Star ages, mass theft and inspirals take seconds instead of millions of years.
 - Wormholes are pure theory, and the game says so.
 
