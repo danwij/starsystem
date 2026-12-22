@@ -12,7 +12,7 @@ jobs:
         with:
           node-version: 24
       - run: npm ci
-      - run: npm run build:mac
+      - run: npm run build:mac -- --publish never
       - run: codesign --verify --deep --strict "dist/mac-universal/Star Playground.app"
       - uses: actions/upload-artifact@v7
         with:
