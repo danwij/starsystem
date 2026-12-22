@@ -67,31 +67,38 @@ export function surprise(w) {
   const main = w.add(kind, 0, 0, { name: sillyName() });
   let inner = main.r;
   if (main.group === 'star' && Math.random() < 0.35) { // twin suns, like Tatooine
-    const other = w.add(pick(['reddwarf', 'orange', 'whitedwarf']), main.r * 2 + 11, 0, { name: sillyName() });
+    const other = w.add(pick(['reddwarf', 'orange', 'whitedwarf']), main.r * 2 + 7, 0, { name: sillyName() });
     orbit(other, w.bodies);
-    inner = (main.r * 2 + 11) * 1.5;
+    inner = (main.r * 2 + 7) * 1.9; // closer in, the twins' changing pull throws planets out
   }
   const bright = Math.sqrt(w.bodies.reduce((s, b) => s + b.warm ** 2, 0));
   let d = Math.max(inner * 1.7, bright * 0.3, kind === 'blackhole' ? 26 : 9) + rand(0, 4), beltDone = false;
+  let last = { d: inner, reach: 0 }; // the star(s) at first, then the planet before
   const count = 4 + Math.floor(Math.random() * 5);
   for (let i = 0; i < count && d < 260; i++) {
     const a = rand(0, 6.283);
     if (!beltDone && i > 1 && Math.random() < 0.3) { w.belt(main, d * 0.94, d * 1.08, 220, d > bright * 1.6 ? 1 : 0); beltDone = true; d = d * 1.25 + 4; continue; }
-    const p = w.add(planetFor((bright / d) ** 2, kind), Math.cos(a) * d, Math.sin(a) * d, { name: sillyName() });
+    const id = planetFor((bright / d) ** 2, kind), { reach } = KINDS[id];
+    // Out of each other's reach even where the ovals (ecc below) come closest, planets cannot disturb each other or the star.
+    d = Math.max(d, (last.d + Math.max(reach, last.reach)) / 0.88);
+    last = { d, reach };
+    const p = w.add(id, Math.cos(a) * d, Math.sin(a) * d, { name: sillyName() });
     if (!p) break;
     p.seed = Math.random() * 50;
     orbit(p, w.bodies, [], { ecc: rand(0, 0.06), tilt: rand(-0.05, 0.05) });
     const moons = Math.min(3, Math.floor(rand(0, p.r)));
+    const hill = d * Math.cbrt(p.m / (3 * w.bodies.reduce((s, b) => s + (b.reach ? 0 : b.m), 0))); // farther out, the star steals moons
     for (let k = 0; k < moons; k++) {
-      const md = p.r * (p.skin.ring ? 2.7 : 2.2) + 0.6 + k * 1.5, ma = rand(0, 6.283);
-      if (md > p.reach * 0.55) break;
+      const md = p.r * (p.skin.ring ? 2.7 : 2) + 0.4 + k * 1.5, ma = rand(0, 6.283);
+      if (md > Math.min(p.reach * 0.55, hill * 0.3)) break;
       const m = w.add('moon', p.x + Math.cos(ma) * md, p.z + Math.sin(ma) * md, { name: sillyName(), r: rand(0.25, 0.5) });
       if (m) orbit(m, w.bodies);
     }
     d = d * rand(1.22, 1.45) + p.reach * 0.55 + 2;
   }
   if (Math.random() < 0.6) { const c = w.add('comet', d * 0.8, -d * 0.4, { name: sillyName() }); if (c) w.settle(c); }
-  if (Math.random() < 0.4) w.add(pick(['nursery', 'darkcloud', 'planetary']), -d * 1.1, -d * 0.7, { y: -20 });
+  // No nursery: its baby stars would fall in and throw the planets out.
+  if (Math.random() < 0.4) w.add(pick(['darkcloud', 'planetary']), -d * 1.1, -d * 0.7, { y: -20 });
   w.evenOut();
   return main.name;
 }

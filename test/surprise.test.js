@@ -3,12 +3,14 @@ import assert from 'node:assert/strict';
 import { run } from './run.js';
 import { surprise } from '../src/systems.js';
 
-test('surprise systems are mostly stable', () => {
-  let before = 0, after = 0;
-  for (let i = 0; i < 25; i++) {
-    let n;
-    const { w } = run(x => { surprise(x); n = x.bodies.filter(b => b.group === 'planet').length; }, 60);
-    before += n; after += w.bodies.filter(b => b.group === 'planet').length;
+test('surprise systems stay together for 5 minutes', () => {
+  const all = { planet: [], moon: [] };
+  for (let i = 0; i < 25; i++) run(w => {
+    surprise(w);
+    for (const b of w.bodies) all[b.group]?.push(b);
+  }, 300);
+  for (const [group, least] of [['planet', 0.95], ['moon', 0.8]]) { // twin suns still lose one now and then
+    const kept = all[group].filter(b => !b.gone).length;
+    assert.ok(kept / all[group].length > least, `${kept} of ${all[group].length} ${group}s survived`);
   }
-  assert.ok(after / before > 0.9, `${after} of ${before} planets survived`);
 });
