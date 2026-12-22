@@ -7,6 +7,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 
 // name, kind, distance, orbit {ecc, tilt}, overrides, moons [name, distance, radius, colours, dir, fact, temps (see catalog.js)]
 // Order, relative sizes, tilts, spin directions, moons and oval orbits follow the real ones; scales are squeezed.
+// The Sun stretches moon paths (Callisto: 8.0 to 9.0), so moons need room between them or they crash after some years.
 const GREY = ['#85858f', '#aeb0b8', '#d9dadd'], ICY = ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'];
 const SOLAR = [
   ['Mercury', 'rocky', 17, { ecc: 0.15, tilt: 0.12 }, { r: 0.8, reach: 4, spin: 0.05, fact: 'The smallest planet and the closest to the Sun. A year here is only 88 days!' }, []],
@@ -15,9 +16,9 @@ const SOLAR = [
   ['Mars', 'desert', 46, { ecc: 0.04, tilt: 0.03 }, { reach: 5, fact: 'The red planet. Robots are driving around on it. It has the tallest volcano we know!' }, []],
   ['Ceres', 'dwarf', 57, { ecc: 0.02, tilt: 0.15 }, { r: 0.45, reach: 2, skin: { t: 'rock', c: GREY }, fact: 'The biggest thing in the asteroid belt. It is a dwarf planet.' }, []],
   ['Jupiter', 'gas', 79, { ecc: 0.03 }, { reach: 17.5, spin: 1.6, fact: 'The biggest planet. Its Great Red Spot is a storm wider than Earth!' }, [
-    ['Io', 5, 0.42, ['#d8b83a', '#f2dc6a', '#fff3b0'], 1, 'A moon with hundreds of volcanoes!'],
-    ['Europa', 6.1, 0.36, ICY, 1, 'An icy moon with a hidden ocean. Could something swim in there?'],
-    ['Ganymede', 7.2, 0.55, ['#8a7a68', '#b5a48c', '#dccfb8'], 1, 'The biggest moon in the solar system. It is bigger than Mercury!'],
+    ['Io', 4.7, 0.42, ['#d8b83a', '#f2dc6a', '#fff3b0'], 1, 'A moon with hundreds of volcanoes!'],
+    ['Europa', 5.6, 0.36, ICY, 1, 'An icy moon with a hidden ocean. Could something swim in there?'],
+    ['Ganymede', 6.8, 0.55, ['#8a7a68', '#b5a48c', '#dccfb8'], 1, 'The biggest moon in the solar system. It is bigger than Mercury!'],
     ['Callisto', 8.5, 0.5, ['#55483f', '#7d6b5c', '#b8a58f'], 1, 'One of the most cratered places we know.']]],
   ['Saturn', 'ringed', 114, { ecc: 0.04, tilt: 0.04 }, { reach: 16, spin: 1.4, fact: 'The planet with the brightest rings. It is so light that it would float in a giant bathtub!' }, [
     ['Titan', 8.8, 0.55, ['#c07f2c', '#dda044', '#f0c47a'], 1, 'A moon with thick orange air and lakes, but not of water!', [94, 298, 25]],

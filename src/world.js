@@ -188,8 +188,13 @@ export class World {
     return (lit ** 4 * realLight(s) + dark ** 4) ** 0.25; // what comes in has to go out, and that grows with the 4th power
   }
 
-  /** For ready-made systems: every world has been there for ages. */
-  evenOut() { for (const b of this.bodies) if (b.temps) b.temp = this.restTemp(b); }
+  /** For ready-made systems: every world has been there for ages. A moon has been all around its planet, so it gets what the planet gets. */
+  evenOut() {
+    for (const b of this.bodies) if (b.temps) {
+      const p = b.group === 'moon' && parentOf(b, this.bodies);
+      b.temp = this.restTemp(b, this.heatAt(p && p.group === 'planet' ? p : b));
+    }
+  }
 
   weather(b, stars, dt, show) {
     const s = b.sun = this.heatAt(b, stars), k = KINDS[b.kind], rest = this.restTemp(b, s);
