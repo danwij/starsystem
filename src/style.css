@@ -20,7 +20,7 @@
 
 * { box-sizing: border-box; margin: 0; }
 [hidden] { display: none !important; }
-html, body { height: 100%; overflow: hidden; background: #0b2233; color: var(--ink); font: 600 18px/1.35 Grandstander, 'Trebuchet MS', sans-serif; user-select: none; -webkit-user-select: none; }
+html, body { touch-action: pan-x pan-y; height: 100%; overflow: hidden; background: #0b2233; color: var(--ink); font: 600 18px/1.35 Grandstander, 'Trebuchet MS', sans-serif; user-select: none; -webkit-user-select: none; }
 canvas#space { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 canvas#space:active { cursor: grabbing; }
 body.armed canvas#space { cursor: crosshair; }
@@ -104,7 +104,7 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 @keyframes toast { from { transform: translateY(-140%) } }
 
 /* ---- start screen ---- */
-#menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5vh; padding: 24px; }
+#menu { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: 5vh; padding: 24px; overflow-y: auto; }
 #menu h1 { font-size: clamp(54px, 9.5vw, 128px); font-weight: 900; line-height: .95; letter-spacing: -.02em; color: var(--sun); -webkit-text-stroke: 14px var(--ink); paint-order: stroke fill; text-align: center; text-wrap: balance; }
 .choices { display: flex; gap: 26px; flex-wrap: wrap; justify-content: center; }
 .choices button { width: clamp(190px, 21vw, 270px); padding: 18px 14px 16px; border-radius: 34px; border-width: 4px; box-shadow: 0 8px 0 var(--ink); display: grid; justify-items: center; gap: 12px; font-size: 25px; line-height: 1.1; }
@@ -177,6 +177,85 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
 @media (min-width: 1800px) and (min-height: 1000px) { /* big screens get bigger buttons */
   .bar, #tray, #card, #tip, #toast { zoom: 1.3; }
   #card { max-height: calc(100vh / 1.3 - 330px); }
+}
+
+/* ---- phones, upright and on their side ---- */
+@media (max-width: 600px) and (orientation: portrait), (max-height: 500px) and (orientation: landscape) {
+  .round, .round.small, .round.wide { width: min(44px, 12vw); height: min(44px, 12vw); }
+  .round svg { width: 25px; height: 25px; }
+  .bar { gap: 4px; }
+  .bar.left { top: 10px; left: 10px; }
+  .bar.right { top: 10px; right: 10px; }
+  #book { position: relative; padding: 0; justify-content: center; }
+  #count { position: absolute; right: -4px; bottom: -6px; min-width: 22px; padding: 2px 5px 0; border-radius: 11px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 20px; text-align: center; }
+  #tray { pointer-events: none; } /* its see-through part lies over the zoom buttons */
+  #tabs, #speed, #shelf { pointer-events: auto; }
+  .tray-top { padding: 0 10px; }
+  #tabs { min-width: 0; overflow-x: auto; }
+  #tabs button { flex: none; }
+  #tabs button[aria-pressed=true] { margin-bottom: 0; }
+  #speed { padding-bottom: 8px; }
+  #speed button, #speed div { height: 46px; }
+  #speed div { padding-top: 4px; line-height: 1; }
+  #items { padding: 6px 10px; }
+  #launch label { display: none; }
+  #launch b { font-size: 16px; }
+  #launch input { margin: 2px 0; }
+  #launch span { font-size: 14px; }
+  #tip { width: max-content; white-space: normal; text-align: center; font-size: 17px; padding: 8px 16px 6px; }
+  #card { top: 66px; left: 10px; padding: 12px 14px 14px; }
+  #card-pic { float: left; width: 56px; height: 56px; margin-right: 12px; }
+  #card h2 { font-size: 22px; margin-top: 0; padding-right: 44px; }
+  #card-kind, #card-temp { font-size: 15px; margin-top: 2px; }
+  #card-fact { clear: left; font-size: 16px; padding-top: 6px; margin: 0 0 10px; }
+  #card-buttons button { font-size: 16px; }
+  #toast { top: 10px; width: max-content; max-width: calc(100vw - 20px); }
+  #toast canvas { width: 60px; height: 60px; }
+  #toast b { font-size: 20px; }
+  #toast span { font-size: 16px; }
+  #menu { gap: 3vh; padding: 14px; }
+  #menu h1 { font-size: min(15vw, 14vh); -webkit-text-stroke-width: 9px; }
+  .choices { gap: 14px; }
+  .below { flex-wrap: wrap; justify-content: center; gap: 12px; }
+  .below button { font-size: 18px; padding: 8px 18px 6px; }
+  dialog { padding: 16px; }
+  dialog h2 { font-size: 30px; }
+  .stickers { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); }
+  .stickers canvas { width: 72px; height: 72px; }
+  #options button { font-size: 16px; padding-inline: 8px; }
+  #options :has(button:nth-of-type(6)) button { flex-basis: calc((100% - 30px) / 4); } /* long lists: rows of four */
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  body { --tray: 184px; }
+  body:has(#launch:not([hidden])) { --tray: 268px; }
+  .tray-top { flex-direction: column-reverse; align-items: start; gap: 0; }
+  #tabs { max-width: 100%; }
+  #shelf { flex-direction: column; }
+  #launch { flex: 0 0 84px; padding: 8px 14px 0; }
+  .bar.side { right: 10px; bottom: calc(var(--tray) + 8px); }
+  #tip { bottom: calc(var(--tray) + 62px); max-width: calc(100vw - 132px); }
+  #card { width: auto; right: 10px; max-height: max(150px, 50dvh - 150px); } /* what you visit stays in sight below it */
+  .choices { flex-direction: column; }
+  .choices button { width: min(300px, 86vw); grid-template-columns: 84px 1fr; align-items: center; padding: 10px 16px; font-size: 22px; }
+  .choices canvas { width: 84px; }
+}
+@media (max-width: 600px) and (max-height: 650px) and (orientation: portrait) {
+  #card { right: 62px; } /* clear of the zoom buttons */
+}
+@media (max-height: 500px) and (orientation: landscape) {
+  .bar.side { inset: 10px auto auto 112px; flex-direction: row; }
+  #items { min-height: 90px; }
+  #items button { flex-basis: 88px; font-size: 13px; padding: 2px; }
+  #items canvas { width: 46px; height: 46px; }
+  #launch { flex-basis: 200px; padding: 6px 0 0 14px; }
+  #tip { bottom: 146px; max-width: 60vw; }
+  #card { width: 280px; max-height: calc(100dvh - 212px); }
+  .choices { flex-wrap: nowrap; }
+  .choices button { width: 27vw; padding: 10px; font-size: 17px; border-radius: 24px; }
+  .choices canvas { width: min(82%, 26vh); }
+}
+@media (pointer: coarse) { /* fingers push the lists themselves */
+  #tabs, #items { scrollbar-width: none; }
 }
 
 /* ---- realistic style: dark glass, thin lines, plain letters ---- */

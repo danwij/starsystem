@@ -228,7 +228,7 @@ export class View {
     this.final.uniforms.tScene.value = this.rt.texture; this.final.uniforms.tDepth.value = this.rt.depthTexture;
     G.uInk.value = 2.6 * this.quality;
     this.cam.aspect = w / h;
-    this.cam.setViewOffset(w, h, 0, 80, w, h); // the tray covers the bottom, so the middle of the picture sits a bit higher
+    this.cam.setViewOffset(w, h, 0, Math.min(80, h / 8), w, h); // the tray covers the bottom, so the middle of the picture sits a bit higher
   }
 
   // ---------------------------------------------------------------- tray pictures: the real thing, drawn small

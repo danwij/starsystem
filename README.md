@@ -4,7 +4,7 @@ A cel-shaded 3D star system sandbox for kids (about 7 and up). Drag stars, plane
 
 ## Play
 
-In a browser: https://danwij.github.io/starsystem/ (made for a computer or tablet, not a phone)
+In a browser: https://danwij.github.io/starsystem/ (on a computer, tablet or phone)
 
 ### On your computer
 
@@ -25,7 +25,7 @@ When it starts, the game asks GitHub whether there is a newer version. If so, th
 - **Shoot!** tab: pick anything from a grain of sand to a second Sun, set how fast it goes (up to 99.99999% of light speed), press where it starts and drag to aim. Press on a planet to shoot from there
 - Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
-- Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom
+- Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom. On a touch screen: slide two fingers to move around, pinch to zoom
 - Settings (the gear): cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 25 things to make happen, with hints
 

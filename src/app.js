@@ -238,16 +238,29 @@ addEventListener('pointerup', e => {
   if (moved) { arm(null); if (document.elementFromPoint(e.clientX, e.clientY) === canvas) placeAt(id, e.clientX, e.clientY); }
   else { play('tap'); arm(armed === id ? null : id); }
 });
-addEventListener('pointercancel', () => { carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = aim = null; $('aim').hidden = true; view.ctl.enabled = true; });
+addEventListener('pointercancel', e => { liftFinger(e); carry = null; $('ghost').hidden = true; if (press?.b.held) letGo(); press = aim = null; $('aim').hidden = true; view.ctl.enabled = true; });
 
-// ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around, right button to move around
-let press = null, down = null;
+// ---------------------------------------------------------------- space: tap to visit, drag things to move them, drag nothing to look around, right button or two fingers to move around
+let press = null, down = null, pinch = null; // pinch: where two fingers began
+const fingers = new Map(); // the last event of each finger on the canvas
+function grip() { const [a, b] = fingers.values(); return { x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2, d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) }; }
+function liftFinger(e) { fingers.delete(e.pointerId); if (!fingers.size) pinch = null; }
 /** Everything that circles b, or circles something that circles b. */
 function familyOf(b) {
   const top = o => { for (let i = 0; o && i < 4; i++) { if (o === b) return true; o = parentOf(o, world.bodies); } return false; };
   return [...world.bodies, ...world.rocks].filter(o => o !== b && !o.fixed && (b.m ? top(o) : false));
 }
 canvas.addEventListener('pointerdown', e => {
+  if (pinch) return;
+  if (e.pointerType === 'touch') fingers.set(e.pointerId, e);
+  if (fingers.size === 2) { // whatever the first finger was doing, now both move the view
+    const [first] = fingers.values(), missed = !view.ctl.enabled;
+    if (press?.b.held) letGo();
+    press = down = aim = null; $('aim').hidden = true;
+    pinch = grip(); view.zoomTo = 0; view.ctl.zoomSpeed = 0.9; view.ctl.enabled = true;
+    if (missed) canvas.dispatchEvent(new PointerEvent('pointerdown', first)); // the controls were off when it landed
+    return;
+  }
   down = { x: e.clientX, y: e.clientY };
   if (SHOTS[armed] && !e.button && e.isPrimary) { aim = spot(e.clientX, e.clientY); view.ctl.enabled = false; canvas.setPointerCapture(e.pointerId); return; }
   if (e.button || armed || !e.isPrimary) return;
@@ -255,6 +268,11 @@ canvas.addEventListener('pointerdown', e => {
   if (b) { press = { b, family: [] }; view.ctl.enabled = false; }
 }, { capture: true });
 canvas.addEventListener('pointermove', e => {
+  if (fingers.has(e.pointerId)) fingers.set(e.pointerId, e);
+  if (pinch) {
+    if (follow && fingers.size === 2) { const g = grip(), far = Math.hypot(g.x - pinch.x, g.y - pinch.y); if (far > 20 && far > Math.abs(g.d - pinch.d)) follow = null; } // moving away, not just zooming
+    return;
+  }
   if (aim) return drawAim(e.clientX, e.clientY);
   if (e.buttons & 2 && down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 9) follow = null; // moving away: let go of what we were visiting
   if (!press) { canvas.style.cursor = !e.buttons && !armed && view.pick(e.clientX, e.clientY, world.bodies) ? 'pointer' : ''; return; }
@@ -278,6 +296,8 @@ function letGo() {
   play('drop'); if (card?.b === b) follow = b.group === 'sky' ? null : b;
 }
 canvas.addEventListener('pointerup', e => {
+  if (pinch) return liftFinger(e);
+  liftFinger(e);
   const tapped = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 9;
   if (aim && !tapped) fire(armed, aim, spot(e.clientX, e.clientY, aim.y));
   else if (armed && tapped) placeAt(armed, e.clientX, e.clientY);
@@ -323,7 +343,7 @@ const apply = {
     hint(); drawPics(); document.body.classList.toggle('real', view.real);
   },
   music: v => { sound.music = v; tune(); },
-  full: v => { if (v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
+  full: v => { if (document.fullscreenEnabled && v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
   lines: v => { view.setLines(v); if (!v) apply.full(true); }, // Auto means the best this screen can do
   fps: () => {}, // the loop reads it
 };
@@ -348,6 +368,7 @@ $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) =
     b.onclick = () => { play('tap'); change(id, v); apply[id](v); };
     return b;
   }));
+  g.hidden = id === 'full' && !document.fullscreenEnabled; // iPhones cannot
   return g;
 }));
 // Esc leaves full screen without asking us, so follow what really happened.
@@ -369,7 +390,9 @@ function begin(fill) {
   document.body.classList.remove('in-menu'); started = true; view.ctl.autoRotate = false;
   const name = fill?.(world);
   view.lookAtAll(world); play('drop');
-  if (fill === surprise) tip(`Welcome to ${name}!`, 4000);
+  const how = matchMedia('(pointer: coarse)').matches ? 'Slide two fingers to move around!' : '';
+  if (fill === solar) tip(how, 6000);
+  if (fill === surprise) tip(`Welcome to ${name}! ${how}`, how ? 6000 : 4000);
   if (!fill) tip('Drag a star up into space!', 6000);
 }
 $('go-solar').onclick = () => begin(solar);
