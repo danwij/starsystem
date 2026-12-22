@@ -30,3 +30,13 @@ export function limiter() {
     return true;
   };
 }
+
+/** Returns a function that says how much stronger the mouse wheel should zoom: 1 for a slow notch, up to 6 for a fast spin. One notch is 100. */
+export function wheelBoost() {
+  let spin = 0, last = 0;
+  return (now, delta) => {
+    if (delta * spin < 0) spin = 0; // turning back starts gently again
+    spin = spin * Math.exp((last - now) / 250) + delta / 100; last = now;
+    return Math.min(6, Math.max(1, Math.abs(spin)));
+  };
+}

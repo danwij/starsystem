@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestLines, clean, limiter } from '../src/settings.js';
+import { bestLines, clean, limiter, wheelBoost } from '../src/settings.js';
 
 test('settings: keeps good values, repairs bad ones', () => {
   const start = { style: 'cartoon', music: true, full: false, lines: 0, fps: 0 };
@@ -27,4 +27,14 @@ test('frame limit: a long pause is not followed by a rush', () => {
   const due = limiter();
   due(0, 30); assert.ok(due(9000, 30)); due(9007, 30);
   assert.equal(due(9014, 30), false);
+});
+
+test('mouse wheel: slow notches stay precise, a fast spin zooms much faster', () => {
+  const spin = (boost, from, gap, n, delta = 100) => { let b; for (let i = 0; i < n; i++) b = boost(from + i * gap, delta); return b; };
+  assert.equal(spin(wheelBoost(), 5000, 1000, 1), 1);
+  assert.ok(spin(wheelBoost(), 5000, 1000, 5) < 1.05);
+  const boost = wheelBoost(), fast = spin(boost, 5000, 40, 20);
+  assert.ok(fast > 4 && fast <= 6, `fast spin: ${fast}`);
+  assert.equal(boost(5800, -100), 1); // the other way
+  assert.equal(spin(wheelBoost(), 5000, 16, 20, 4), 1); // a gentle touchpad
 });

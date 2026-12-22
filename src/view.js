@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { KINDS, SHOTS } from './catalog.js';
 import { parentOf, hostOf, pull, dist } from './physics.js';
 import { EDGE } from './world.js';
+import { wheelBoost } from './settings.js';
 import * as S from './shaders.js';
 
 const { G } = S;
@@ -144,6 +145,9 @@ export class View {
     this.cam.position.set(0, 95, 170);
     this.ctl = new OrbitControls(this.cam, canvas);
     Object.assign(this.ctl, { enableDamping: true, dampingFactor: 0.08, minDistance: 5, maxDistance: 520, maxPolarAngle: 1.5, minPolarAngle: 0.08, zoomSpeed: 0.9, screenSpacePanning: false, maxTargetRadius: EDGE });
+    const boost = wheelBoost();
+    // Capture: before the controls use it. Firefox counts in lines, three per notch, but only if deltaMode is read first.
+    canvas.addEventListener('wheel', e => { this.ctl.zoomSpeed = 0.9 * boost(e.timeStamp, (e.deltaMode ? 33 : 1) * e.deltaY); }, { capture: true, passive: true });
     this.sky = mesh(new THREE.SphereGeometry(1000, 32, 16), S.skyMat(), 1, -10);
     this.scene.add(this.sky);
 
