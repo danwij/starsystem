@@ -40,3 +40,6 @@ export function wheelBoost() {
     return Math.min(6, Math.max(1, Math.abs(spin)));
   };
 }
+
+/** Whether release `tag` ("v1.0.10") is newer than `version` ("1.0.9"). */
+export const newer = (tag, version) => /^v\d/.test(tag) && tag.slice(1).localeCompare(version, 'en', { numeric: true }) > 0;

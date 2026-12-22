@@ -6,12 +6,19 @@ A cel-shaded 3D star system sandbox for kids (about 7 and up). Drag stars, plane
 
 In a browser: https://danwij.github.io/starsystem/ (made for a computer or tablet, not a phone)
 
-Or on your computer:
+### On your computer
 
-```
-npm install
-npm start
-```
+| Computer | Download |
+| --- | --- |
+| Windows 10 or newer | [Installer](https://github.com/danwij/starsystem/releases/latest/download/StarPlayground-Setup.exe), or a [.zip](https://github.com/danwij/starsystem/releases/latest/download/StarPlayground-win-x64.zip) to play without installing |
+| Mac, macOS 13 (Ventura) or newer | [.dmg](https://github.com/danwij/starsystem/releases/latest/download/StarPlayground-mac.dmg) |
+| Linux that still gets updates | [AppImage](https://github.com/danwij/starsystem/releases/latest/download/StarPlayground-linux-x86_64.AppImage), or a [.tar.gz](https://github.com/danwij/starsystem/releases/latest/download/StarPlayground-linux-x64.tar.gz) |
+
+The game is not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*. A Mac blocks the game the first time: go to *System Settings*, *Privacy & Security* and choose *Open Anyway*.
+
+When it starts, the game asks GitHub whether there is a newer version. If so, the start screen shows a link to it. Install it over the old one.
+
+### How to play
 
 - **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
 - Drag a picture into space, or tap it and then tap in space
@@ -24,23 +31,21 @@ npm start
 
 ## Build
 
+`npm install`, then `npm start` runs the game.
+
 | Command | Makes (in `dist/`) |
 | --- | --- |
 | `npm run build:win` | Windows installer, and a `.zip` that runs without installing |
 | `npm run build:linux` | Linux `.AppImage` and `.tar.gz`. Run it on Linux |
 | `npm run build:mac` | Mac `.dmg` for Intel and Apple Silicon. Run it on a Mac |
 
-Runs on Windows 10 or newer, macOS 13 (Ventura) or newer, and Linux versions that still get updates.
-
-No Mac? On GitHub, go to *Actions*, *Mac build*, *Run workflow*, and download the `.dmg` from the finished run.
+Every push to `master` that changes the game also builds all of these on GitHub and publishes them as a [release](https://github.com/danwij/starsystem/releases) with the next version number (`.github/workflows/release.yml`).
 
 On Windows with Docker Desktop, this makes the Linux files too (PowerShell):
 
 ```
 docker run --rm -v "${PWD}:/p" node:24-slim sh -c "mkdir /w && cd /p && cp -r package.json package-lock.json main.js src build /w && cd /w && npm ci && npm run build:linux && mkdir -p /p/dist && cp dist/*.AppImage dist/*.tar.gz /p/dist"
 ```
-
-The builds are not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*. A Mac blocks the game the first time: go to *System Settings*, *Privacy & Security* and choose *Open Anyway*.
 
 `npm test` checks the physics and that every phenomenon can be triggered.
 

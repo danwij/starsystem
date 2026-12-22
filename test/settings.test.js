@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestLines, clean, limiter, wheelBoost } from '../src/settings.js';
+import { bestLines, clean, limiter, newer, wheelBoost } from '../src/settings.js';
 
 test('settings: keeps good values, repairs bad ones', () => {
   const start = { style: 'cartoon', music: true, full: false, lines: 0, fps: 0 };
@@ -37,4 +37,9 @@ test('mouse wheel: slow notches stay precise, a fast spin zooms much faster', ()
   assert.ok(fast > 4 && fast <= 6, `fast spin: ${fast}`);
   assert.equal(boost(5800, -100), 1); // the other way
   assert.equal(spin(wheelBoost(), 5000, 16, 20, 4), 1); // a gentle touchpad
+});
+
+test('update check: only a higher version number counts as newer', () => {
+  assert.ok(newer('v1.0.10', '1.0.9') && newer('v1.1.0', '1.0.30') && newer('v2.0.0', '1.9.9'));
+  assert.ok(!newer('v1.0.9', '1.0.9') && !newer('v1.0.9', '1.0.10') && !newer(undefined, '1.0.0')); // no tag: GitHub sent an error
 });

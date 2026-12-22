@@ -115,9 +115,11 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 .below { display: flex; gap: 18px; }
 .below button { display: flex; align-items: center; gap: 10px; font-size: 24px; padding: 12px 26px 10px; }
 #go-back { background: var(--sun); }
+#update { font-size: 20px; color: #fbf1d9; background: #0b2233; border-radius: 12px; padding: 8px 16px; } /* dark plate: planets pass behind it */
+#update:focus-visible { outline: 4px solid var(--sea); outline-offset: 3px; }
 #loading { display: none; font-size: 24px; color: #fbf1d9; } /* light in both styles: it shows on the dark page */
 .loading #loading { display: block; }
-.loading :is(.choices, .below) { display: none; }
+.loading :is(.choices, .below, #update) { display: none; }
 canvas#space { transition: opacity .8s; }
 .loading canvas#space { opacity: 0; }
 
