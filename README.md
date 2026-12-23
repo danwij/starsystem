@@ -28,7 +28,7 @@ When it starts, the game asks GitHub whether there is a newer version. The Windo
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom. On a touch screen: slide two fingers to move around, pinch to zoom
 - Settings (the gear): cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
-- The sticker book lists 25 things to make happen, with hints
+- The sticker book lists 37 things to make happen, with hints
 
 ## Build
 

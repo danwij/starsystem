@@ -50,6 +50,35 @@ sees('grown', w => w.place('babystar', 0, 0), 32);
 sees('jump', w => { w.place('wormhole', 0, 0); w.place('asteroid', 1, 0); }, 1);
 sees('eclipse', w => { w.place('yellow', 0, 0); w.place('living', 36, 0); w.place('moon', 39, 0); }, 15);
 sees('flash', w => w.flare(w.place('magnetar', 0, 0)), 0.1);
+const shot = (id, at, push) => w => { w.add(at, 0, 0); w.shoot(id, { x: -10, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, push); };
+sees('buster', shot('dino', 'rocky', 2000), 1);
+sees('dinosaurs', shot('dino', 'living', 1e-3), 3);
+sees('grain', shot('sand', 'moon', 2000), 1);
+sees('catcher', shot('ball', 'comet', 1e-3), 3);
+sees('trickshot', w => { w.place('wormhole', 0, 0); w.shoot('ball', { x: -10, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 1e-3); }, 3);
+sees('goodnight', old('redgiant'), 2);
+sees('lost', w => w.add('rocky', 690, 0, { vx: 20 }), 2);
+sees('icemelt', w => { w.place('yellow', 0, 0); w.place('ice', 20, 0); }, 20);
+sees('triplets', w => w.place('nursery', 0, 0), 50);
+sees('swallow', w => { w.place('blackhole', 0, 0); w.add('rocky', 6, 0); }, 5);
+sees('shave', w => { w.add('living', 0, 0); w.add('desert', 1.2, 1.9, { vx: -14 }); }, 0.5);
+
+test('discover: thaw, only when a star warms the snowball', () => {
+  const thawed = setup => run(w => { w.place('yellow', 0, 0); const b = w.place('living', 90, 0); w.after(10, () => setup(b, w)); }, 45).seen.has('thaw');
+  assert.ok(thawed((b, w) => { b.x = 36; b.z = 0; w.settle(b); }));
+  assert.ok(!thawed(b => { b.hot = 1; }));
+});
+
+test('gentle hits, lost planets and slow sand give no sticker', () => {
+  assert.ok(!run(shot('dino', 'living', 1e-3), 3).seen.has('buster'));
+  assert.ok(!run(shot('sand', 'moon', 1e-3), 3).seen.has('grain'));
+  assert.ok(!run(w => w.add('rogue', 690, 0, { vx: 20 }), 2).seen.has('lost'));
+});
+
+test('ready-made systems give no new stickers away', () => {
+  const { seen } = run(solar, 60);
+  for (const id of ['lost', 'icemelt', 'thaw', 'shave', 'swallow']) assert.ok(!seen.has(id), id);
+});
 
 test('the Sun grows into a red giant, eats Mercury and Venus, then becomes a white dwarf', () => {
   const { w, seen } = run(x => { solar(x); const s = x.bodies[0]; x.after(1, () => x.grow(s)); x.after(12, () => x.grow(s)); }, 16);

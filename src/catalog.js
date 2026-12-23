@@ -185,6 +185,18 @@ export const SECRETS = {
   jump: { name: 'Space Jump!', c: '#48d6b4', icon: ['wormhole', 'rocky'], fact: 'It went in one end and came out of the other! (Only pretend, as far as we know.)', hint: 'Send something into a wormhole' },
   flash: { name: 'Radio Burst!', c: '#ff8fc4', icon: ['magnetar'], fact: 'Magnetars can send out radio flashes that we hear from other galaxies!', hint: 'Tickle a magnetar' },
   eclipse: { name: 'Eclipse!', c: '#ffc94d', icon: ['moon', 'yellow'], fact: 'The moon’s shadow fell on its planet. If you stood there, the day would turn dark!', hint: 'Give a planet a moon and wait' },
+  buster: { name: 'Planet Buster!', c: '#ff7a4d', icon: ['asteroid', 'rocky'], fact: 'You broke a whole planet! Its own gravity holds it together, so that takes a gigantic amount of energy.', hint: 'Shoot a planet hard enough to break it' },
+  dinosaurs: { name: 'Bye, Dinosaurs!', c: '#e8935a', icon: ['asteroid', 'living'], fact: 'A rock like this ended the time of the big dinosaurs. Some small ones lived on: we call them birds!', hint: 'Shoot the Dinosaur Asteroid at a living world' },
+  grain: { name: 'Mighty Grain!', c: '#f0cf7a', icon: ['asteroid', 'moon'], fact: 'One tiny grain of sand hit like a huge bomb! The closer to the speed of light, the harder the hit.', hint: 'Hit a planet or moon with sand at almost light speed' },
+  goodnight: { name: 'Goodnight, Star!', c: '#a9d6f5', icon: ['redgiant', 'whitedwarf'], fact: 'The star blew off its outside. The hot middle is now a white dwarf, about as big as Earth. Our Sun will do this too!', hint: 'Let a red giant grow older' },
+  lost: { name: 'Lost in Space!', c: '#7f9cc4', icon: ['rogue'], fact: 'This planet left its home forever. There may be billions of lost planets drifting between the stars!', hint: 'Make a planet fly far, far away' },
+  thaw: { name: 'Second Chance!', c: '#9be08a', icon: ['ice', 'living'], fact: 'The snowball melted and the oceans are back! Gas from volcanoes may have warmed up a frozen Earth long ago.', hint: 'Freeze a living world, then warm it up again' },
+  trickshot: { name: 'Trick Shot!', c: '#5fe0c8', icon: ['asteroid', 'wormhole'], fact: 'In one end and out of the other, still flying! (Only pretend, as far as we know.)', hint: 'Shoot something into a wormhole' },
+  catcher: { name: 'Comet Catcher!', c: '#b4e4ff', icon: ['asteroid', 'comet'], fact: 'You hit a comet! In 2005 scientists did it too, with a space probe, to see what was inside.', hint: 'Hit a comet with a shot' },
+  shave: { name: 'Close Shave!', c: '#ffb87a', icon: ['desert', 'rocky'], fact: 'The planets scraped past each other and flew on! They were too fast to stick together.', hint: 'Make two fast planets scrape past each other' },
+  swallow: { name: 'Down the Hole!', c: '#a98be0', icon: ['rocky', 'blackhole'], fact: 'The black hole swallowed a planet. Not even light can get back out!', hint: 'Drop a planet into a black hole' },
+  icemelt: { name: 'Big Thaw!', c: '#7cc8f0', icon: ['ice', 'yellow'], fact: 'The ice turned into water! When our Sun gets old and huge, icy moons far away may melt like this.', hint: 'Move an ice world close to a star' },
+  triplets: { name: 'Triplets!', c: '#ff9fc0', icon: ['babystar', 'babystar', 'babystar'], fact: 'Three stars from one cloud! Many stars have brothers and sisters. The stars closest to our Sun are a group of three.', hint: 'Let one star nursery make three stars' },
 };
 
 export const info = id => KINDS[id] || SECRETS[id] || SHOTS[id];

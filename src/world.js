@@ -193,6 +193,7 @@ export class World {
   edge(b) {
     if (Math.hypot(b.x, b.y, b.z) <= EDGE || b.group === 'sky') return false;
     this.remove(b); this.on('lost', b);
+    if (b.group === 'planet' && b.kind !== 'rogue' && !b.shot) this.found('lost', b); // lost planets drift off by themselves
     return true;
   }
 
@@ -214,7 +215,7 @@ export class World {
       if (b.kind === 'nursery' && b.age > 9 && (b.kids || 0) < 3) {
         const a = rand(0, 6.28), s = this.add('babystar', b.x + Math.cos(a) * 7, b.z + Math.sin(a) * 7, { size: 0.3 });
         b.kids = (b.kids || 0) + 1; b.age = -8;
-        if (s) { orbit(s, this.bodies, this.rocks); this.on('birth', s); this.found('birth', s); }
+        if (s) { orbit(s, this.bodies, this.rocks); this.on('birth', s); this.found('birth', s); if (b.kids === 3) this.found('triplets', s); }
       }
       if (b.kind === 'babystar' && b.age > 28 && !b.held) this.grow(b);
       if (b.group === 'moon') this.shadow(b, stars);
@@ -277,10 +278,12 @@ export class World {
     b.heat += Math.max(-show * 0.5, Math.min(show * 0.5, goal - b.heat));
     if (b.held) return;
     if (b.kind === 'living') {
-      if (b.heat < -0.9) this.found('snowball', b);
+      if (b.heat < -0.9) { b.frozen = true; this.found('snowball', b); }
+      if (b.frozen && b.heat > -0.1 && rest > 273 && !b.hot) this.found('thaw', b); // warmed by a star, not by a crash
       b.comfy = s > 0.5 && s < 1.25 ? (b.comfy || 0) + dt : 0;
       if (b.comfy > 12) this.found('life', b);
     }
+    if (b.kind === 'ice' && former && rest > 273) this.found('icemelt', b);
     if (b.heat > 1.9 && rest > 900 && !k.skin.heat && !b.hot) this.found('melt', b);
     b.boil = k.gas && s > 4.5;
     if (b.boil) this.found('hotgiant', b);
@@ -328,6 +331,7 @@ export class World {
         this.on('jump', a); this.on('jump', exit);
         Object.assign(b, { x: exit.x, y: exit.y, z: exit.z, tail: { x: exit.x, y: exit.y, z: exit.z }, jumped: this.t + 2 });
         this.found('jump', b);
+        if (b.shot) this.found('trickshot', b);
       }
       return false;
     }
@@ -358,6 +362,7 @@ export class World {
     if (isCompact(a)) { // eats a planet or rock (or, for a white dwarf, meets a star)
       if (isStar(b)) { this.on('shred', { a, b }); this.absorb(a, b); this.explode(a, 'whitenova'); return true; }
       this.on('shred', { a, b }); this.absorb(a, b);
+      if (a.group === 'hole' && b.group === 'planet') this.found('swallow', a);
       return true;
     }
     if (isStar(a) && isStar(b)) {
@@ -401,6 +406,7 @@ export class World {
     if (!shot && free > 1 && out > 0) return false; // already scraped past each other
     if (!shot && free > 1.15 && side / fast > a.r / (a.r + b.r)) { // b's middle misses a
       this.on('graze', { a, b });
+      if (b.group === 'planet') this.found('shave', a);
       AXES.forEach((k, i) => {
         const turn = (v[i] - n[i] * out) * 0.9 * fast / side - v[i]; // on along the surface, a bit slower
         a['v' + k] -= turn * mb / M; b['v' + k] += turn * ma / M;
@@ -437,10 +443,14 @@ export class World {
   smash(a, b) {
     const [shot, target] = b.shot ? [b, a] : [a, b], e = crashEnergy(a, b);
     this.on('hit', { shot, target, e });
+    if (shot.shot === 'dino' && target.kind === 'living') this.found('dinosaurs', target);
+    if (shot.shot === 'sand' && shot.push > 7 && (target.group === 'planet' || target.group === 'moon')) this.found('grain', target); // 99% of light speed
+    if (target.kind === 'comet') this.found('catcher', target);
     if (e < hold(a)) {
       if (a.group === 'planet' || a.group === 'moon') a.hot = Math.max(a.hot, Math.min(1, 1 + Math.log10(e / hold(a)) / 12));
       return false;
     }
+    if (target.group === 'planet') this.found('buster', target);
     Object.assign(shot, { vx: target.vx, vy: target.vy, vz: target.vz }); // the pieces stay where they can be seen
     this.shatter(a, b);
     return true;
@@ -488,7 +498,8 @@ export class World {
     if (next === 'whitedwarf') {
       this.cloud('planetary', b);
       this.on('puff', b);
-      return this.become(b, 'whitedwarf', { size: 1.3 });
+      this.become(b, 'whitedwarf', { size: 1.3 });
+      return this.found('goodnight', b);
     }
     if (next === 'grownup') {
       this.become(b, pick(['reddwarf', 'orange', 'yellow', 'yellow', 'blue']));
