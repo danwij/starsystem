@@ -23,6 +23,7 @@ When it starts, the game asks GitHub whether there is a newer version. If so, th
 - **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
 - Drag a picture into space, or tap it and then tap in space
 - **Shoot!** tab: pick anything from a grain of sand to a second Sun, set how fast it goes (up to 99.99999% of light speed), press where it starts and drag to aim. Time waits while you aim, and the arrow turns green over something you can hit. Let go on something to hit it: the game works out where it will be and how gravity bends the way there. Press on a planet to shoot from there
+- Crashes go much like real ones: most worlds melt together, only a very fast hit breaks them, and a fast hit on the side lets both go on. Small rocks always break
 - Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom. On a touch screen: slide two fingers to move around, pinch to zoom

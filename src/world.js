@@ -14,6 +14,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = list => list[Math.floor(Math.random() * list.length)];
 const isStar = b => b.group === 'star';
 const sq = x => x * x;
+const heft = b => b.m || b.r ** 3 * 10; // moons and rocks do not pull on anything, but in a crash their weight counts
 const AXES = ['x', 'y', 'z'], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], toXYZ = ([x, y, z]) => ({ x, y, z });
 const AIM_STEPS = 8000; // shortcut: aiming gives up after this much trying, so the picture never freezes for long. Aim in a worker if slow shots need more
 
@@ -316,7 +317,7 @@ export class World {
 
   meet(a, b, d) {
     const rank = o => ({ worm: 6, hole: 5, dead: 4, star: 3, planet: 2, moon: 1, rock: 0 })[o.group];
-    if (rank(b) > rank(a) || (rank(a) === rank(b) && b.m > a.m)) [a, b] = [b, a];
+    if (rank(b) > rank(a) || (rank(a) === rank(b) && heft(b) > heft(a))) [a, b] = [b, a];
     const touch = d < (isStar(a) && !isStar(b) ? Math.min(a.r, a.size) : (a.r + b.r) * 0.85);
 
     if (a.group === 'worm') {
@@ -370,18 +371,53 @@ export class World {
       if (b.group === 'planet') this.found('gulp', a);
       return true;
     }
+    if (a.group === 'rock' && b.r > a.r * 0.5) { // too light to hold themselves together, so both break
+      if (a.fades && b.fades) return false; // a meteor shower arrives together
+      this.shatter(a, b);
+      return true;
+    }
     if (b.group === 'rock') {
       this.on('bonk', { a, b }); this.remove(b);
       if (a.group === 'planet') { if (!b.shot) a.hot = Math.max(a.hot, 0.25); this.found('crater', a); }
       return true;
     }
-    // two worlds
-    const gas = KINDS[a.kind].gas;
+    return this.crash(a, b);
+  }
+
+  /**
+   * Two worlds meet, a is the heavier one. As in real life they mostly melt together, because their own gravity holds them:
+   * only a fast hit throws much away or breaks everything, and a fast hit on the side lets both go on.
+   */
+  crash(a, b) {
+    const ma = heft(a), mb = heft(b), M = ma + mb, d = dist(a, b) || 1e-6, shot = a.shot || b.shot;
+    const n = AXES.map(k => (b[k] - a[k]) / d), v = AXES.map(k => b['v' + k] - a['v' + k]);
+    const fast = Math.hypot(...v), out = dot(n, v), side = Math.sqrt(Math.max(0, fast ** 2 - out ** 2)); // out: speed away from each other
+    const free = fast / Math.sqrt(2 * M / (a.r + b.r)); // above 1 their gravity cannot keep them together
+    const r = Math.cbrt(a.r ** 3 + b.r ** 3);
+    // The part that is thrown away. Half is gone at about 1.9 times the energy that holds it together (Leinhardt & Stewart, 2012).
+    // Shots have real speeds, so they need real energy; the rest moves in the game's much stronger gravity.
+    const lost = shot ? crashEnergy(a, b) / hold(a) : 0.5 * (ma * mb / M * fast ** 2 / 2) / (1.9 * 0.6 * M ** 2 / r);
+
+    if (!shot && free > 1 && out > 0) return false; // already scraped past each other
+    if (!shot && free > 1.15 && side / fast > a.r / (a.r + b.r)) { // b's middle misses a
+      this.on('graze', { a, b });
+      AXES.forEach((k, i) => {
+        const turn = (v[i] - n[i] * out) * 0.9 * fast / side - v[i]; // on along the surface, a bit slower
+        a['v' + k] -= turn * mb / M; b['v' + k] += turn * ma / M;
+      });
+      for (const o of [a, b]) { o.hot = Math.max(o.hot, 0.5); this.debris(o, 5, 1.15, Math.sqrt(2 * heft(o) / o.r)); }
+      return true;
+    }
+    if (!shot && lost > 0.9) { this.shatter(a, b); return true; }
+
+    const gas = KINDS[a.kind].gas, alike = !gas && a.group === 'planet' && b.r > a.r * 0.45, m = (a.m + b.m) * (1 - Math.min(lost, 0.9));
     this.on('crash', { a, b });
-    const { r } = a;
     this.absorb(a, b);
-    if (!gas && a.group === 'planet' && b.r > r * 0.45) {
-      a.r = Math.min(2.4, Math.cbrt(r ** 3 + b.r ** 3)); a.hot = 1; a.reach = Math.max(a.reach, a.r * 6);
+    a.m = m;
+    if (!gas) { a.r = Math.min(2.4, r * Math.cbrt(1 - Math.min(lost, 0.9))); a.hot = Math.max(a.hot, alike ? 1 : 0.5); }
+    this.debris(a, Math.min(40, Math.ceil(lost * 120)), 1.15, Math.sqrt(2 * heft(a) / a.r));
+    if (alike) {
+      a.reach = Math.max(a.reach, a.r * 6);
       this.after(3, () => {
         if (a.gone) return;
         const m = this.add('moon', a.x + a.r * 2.6, a.z, { y: a.y, size: 0.05, r: a.r * 0.3, temp: a.temp });
@@ -406,23 +442,34 @@ export class World {
       return false;
     }
     Object.assign(shot, { vx: target.vx, vy: target.vy, vz: target.vz }); // the pieces stay where they can be seen
-    for (const o of [a, b]) {
+    this.shatter(a, b);
+    return true;
+  }
+
+  /** Nothing but pieces is left of these. */
+  shatter(...list) {
+    for (const o of list) {
       this.on(o.group === 'rock' ? 'bonk' : 'smash', { a: o, b: o });
       this.remove(o);
       if (o.group === 'star' || o.group === 'dead') this.cloud('remnant', o);
-      for (let i = o.group === 'rock' ? 0 : Math.min(40, MAX_ROCKS - this.rocks.length); i > 0; i--) {
-        const p = { r: 0, m: 0, size: rand(0.12, 0.42), icy: 0, spin: rand(0, 6) };
-        for (const k of ['x', 'y', 'z']) { p[k] = o[k] + rand(-0.6, 0.6) * o.r; p['v' + k] = o['v' + k] + rand(-4, 4); }
-        this.rocks.push(p);
-      }
+      this.debris(o, o.group === 'rock' ? 8 : 40, 0.1, 5);
     }
-    return true;
+  }
+
+  /** Throws n loose rocks away from o, starting `out` times its radius from its middle, at about speed v. */
+  debris(o, n, out, v) {
+    for (let i = Math.min(n, MAX_ROCKS - this.rocks.length); i > 0; i--) {
+      const dir = AXES.map(() => rand(-1, 1)), size = Math.hypot(...dir) || 1, far = o.r * (out + rand(0, 0.5)), fast = v * rand(0.4, 1.2);
+      const p = { r: 0, m: 0, size: rand(0.12, 0.42), icy: 0, spin: rand(0, 6) };
+      AXES.forEach((k, i) => { p[k] = o[k] + dir[i] / size * far; p['v' + k] = o['v' + k] + dir[i] / size * fast; });
+      this.rocks.push(p);
+    }
   }
 
   /** a swallows b, keeping the total momentum. */
   absorb(a, b) {
     const M = a.m + b.m || 1;
-    if (a.group !== 'planet' || b.group === 'planet') for (const k of ['vx', 'vy', 'vz']) a[k] = (a[k] * a.m + b[k] * b.m) / M;
+    if (a.group !== 'planet' || b.group === 'planet') for (const k of ['vx', 'vy', 'vz']) a[k] = (a[k] * heft(a) + b[k] * heft(b)) / (heft(a) + heft(b));
     a.m = M; a.shot = null;
     if (a.group === 'hole') a.r = Math.min(9, a.r * Math.cbrt(M / (M - b.m)));
     this.remove(b);

@@ -100,3 +100,37 @@ test('only a star gives the Meltdown sticker, not a crash', () => {
   assert.ok(seen.has('impact') && !seen.has('melt'));
   assert.ok(w.bodies.some(b => b.group === 'moon'));
 });
+
+/** Two things fly at each other, `aside` apart sideways, and meet at `speed`. */
+function meet(kindA, kindB, speed, aside = 0) {
+  const seen = [], w = new World(type => seen.push(type)), a = w.add(kindA, 0, 0), b = w.add(kindB, 0, 0);
+  b.x = Math.sqrt(((a.r + b.r) * 0.86) ** 2 - aside ** 2); b.z = aside; b.vx = -speed;
+  const p = a.vx * a.m + b.vx * b.m;
+  for (let i = 0; i < 0.5 / DT; i++) w.update(DT);
+  return { w, a, b, seen, p };
+}
+
+test('worlds melt together after a slow crash and only break after a very fast one', () => {
+  const slow = meet('living', 'desert', 9), fast = meet('living', 'desert', 20), wild = meet('living', 'desert', 60);
+  assert.ok(slow.seen.includes('crash') && slow.b.gone && slow.a.r > 1.4 && slow.a.m > 65 && slow.w.rocks.length);
+  assert.ok(!fast.a.gone && fast.a.m < slow.a.m - 10, 'a faster crash throws more away');
+  assert.ok(wild.seen.includes('smash') && wild.a.gone && wild.b.gone && wild.w.rocks.length);
+});
+
+test('a fast hit on the side lets both worlds go on, a slow one does not', () => {
+  const { a, b, seen, p } = meet('living', 'desert', 14, 1.9);
+  assert.equal(seen.filter(t => t === 'graze').length, 1);
+  assert.ok(!seen.includes('crash') && !a.gone && !b.gone && a.hot && b.hot);
+  assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 4, 'they should be apart');
+  assert.ok(Math.abs(a.vx * a.m + b.vx * b.m - p) < 1, 'momentum stays');
+  assert.ok(meet('living', 'desert', 6, 1.9).seen.includes('crash'));
+});
+
+test('small rocks break each other, moons melt together without stopping', () => {
+  const rocks = meet('asteroid', 'comet', 3);
+  assert.ok(rocks.a.gone && rocks.b.gone && rocks.w.rocks.length);
+  const w = new World(), a = w.add('moon', 0, 0, { vx: 5 }), b = w.add('moon', 0.6, 0, { vx: 4 });
+  w.update(DT);
+  const left = a.gone ? b : a;
+  assert.ok(w.bodies.length === 1 && Math.abs(left.vx - 4.5) < 0.01 && left.m === 0 && left.r > 0.42);
+});

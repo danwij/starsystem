@@ -307,6 +307,7 @@ export class View {
       case 'bonk': this.burst(d.b, 26, 7, ['#ffb35c', '#fff0c0', '#8d7a6c'], { size: 0.45, life: 1, base: d.a }); this.ring3(d.b, 5, '#fff0c0', 0.6); break;
       case 'pelt': this.burst(d.b, 8, 4, ['#ffb35c', '#fff0c0', '#8d7a6c'], { size: 0.3, life: 0.7, base: d.a }); this.ring3(d.b, 2.5, '#fff0c0', 0.4); break;
       case 'crash': this.glow(d.b, 22, '#ffb87a', 1); this.burst(d.b, 130, 9, [...fire, '#6b5a58', '#8d7a6c'], { size: 0.4, life: 3, base: d.a }); this.shake = 0.5; break;
+      case 'graze': this.glow(d.b, 12, '#ffb87a', 0.7); this.burst(d.b, 60, 7, [...fire, '#8d7a6c'], { size: 0.35, life: 2, base: d.a }); this.shake = 0.25; break;
       case 'ring': this.burst(d.b, 50, 3, ['#cfd3da', '#9aa0ab', '#f2f2ee'], { size: 0.35, life: 1.8, flat: 0.8, base: d.a }); break;
       case 'jump': this.ring3(d, 11, '#a8ffe6', 0.7); break;
       case 'puff': this.burst(d, 120, 15, ['#f2785a', '#8af0d0', '#ffd0a0'], { size: 1.6, life: 2 }); break;

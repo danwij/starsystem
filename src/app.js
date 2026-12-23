@@ -99,7 +99,7 @@ function nextToast() {
 const WORDS = {
   supernova: ['KABOOM!', '#ff8a3d', 'big'], hypernova: ['ZZZAP!', '#c9a8ff', 'big'], whitenova: ['KA-BLAM!', '#c4ecff', 'big'], kilonova: ['BLING!', '#ffd23f', 'gold'],
   nova: ['POP!', '#8fe0ff', 'mid'], waves: ['WOBBLE!', '#6fd3ff', 'waves'], shred: ['SLURP!', '#ff9a7a', 'slurp'], gulp: ['GULP!', '#ffb03a', 'gulp'], hug: ['SMOOSH!', '#ffe27a', 'mid'],
-  bonk: ['BONK!', '#ffb35c', 'small'], crash: ['CRASH!', '#ff9d5c', 'big'], ring: ['CRUMBLE!', '#d9e07a', 'mid'], jump: ['ZOOP!', '#48d6b4', 'whoosh'], flare: ['FWOOSH!', '#ffd84d', 'whoosh'],
+  bonk: ['BONK!', '#ffb35c', 'small'], crash: ['CRASH!', '#ff9d5c', 'big'], graze: ['SCRAPE!', '#ffb35c', 'mid'], ring: ['CRUMBLE!', '#d9e07a', 'mid'], jump: ['ZOOP!', '#48d6b4', 'whoosh'], flare: ['FWOOSH!', '#ffd84d', 'whoosh'],
   radio: ['BZZZT!', '#ff8fc4', 'zap'], burst: ['POOF!', '#fbf1d9', 'small'], smash: ['SMASH!', '#ff9d5c', 'big'], pelt: ['', '', 'small'], birth: ['TA-DA!', '#ff9fb0', 'gold'], puff: ['PUFF!', '#ffb08a', 'whoosh'],
 };
 let lastWord = 0;
