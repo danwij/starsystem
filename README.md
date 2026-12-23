@@ -27,7 +27,7 @@ When it starts, the game asks GitHub whether there is a newer version. The Windo
 - Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom. On a touch screen: slide two fingers to move around, pinch to zoom
-- Settings (the gear): cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
+- Settings (the gear): fun or realistic scale for new games (see below), cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 37 things to make happen, with hints
 
 ## Build
@@ -54,7 +54,7 @@ docker run --rm -v "${PWD}:/p" node:24-slim sh -c "mkdir /w && cd /p && cp -r pa
 
 Real: Newtonian gravity between all bodies, Kepler orbits, heat falling with distance squared, planet temperatures (starlight, colour, air and heat from inside, in balance with what they radiate away), the comfy (habitable) zone, star colours and life cycles, tidal break-up, light bending around black holes, the inspiral of merging dead stars, tail directions of comets, eclipse shadows, the order of planet sizes and distances, tilts and backwards moons. Shots too: their speed on the Earth-to-Sun scale (light takes 8 minutes), their energy by Einstein's formula, and whether that is enough to break a world apart for good (`src/real.js`).
 
-Squeezed so it fits a screen and a child's patience:
+Squeezed so it fits a screen and a child's patience (the *Fun* scale, see below for the *Realistic* one):
 
 - Sizes, distances and times are compressed. Planets are far too big for their orbits.
 - Planets pull harder than they should, so moons can orbit on screen; in return their pull stops at a set reach (`src/physics.js`).
@@ -62,6 +62,13 @@ Squeezed so it fits a screen and a child's patience:
 - Temperatures use the real distance that belongs to a squeezed one (`realLight` in `src/real.js`), and worlds warm up or cool down in about a minute instead of thousands of years or more.
 - Star ages, mass theft and inspirals take seconds instead of millions of years.
 - Wormholes are pure theory, and the game says so.
+
+With the *Realistic* scale (Settings, for new games; a saved game keeps its own) sizes, distances, masses and the brightness of stars are the real ones, for our solar system and for everything you put down. From afar every world is drawn as a dot; visit one to see it. What stays squeezed there:
+
+- Clouds, galaxies and wormholes: real clouds are light years wide.
+- Time, as above: explosions, warming up, star ages, mass theft and inspirals.
+- Dots, explosions and tails are drawn big enough to see.
+- Loose rocks nearly always fly past worlds, as in real life, and moons do not pull on anything.
 
 ## Code
 

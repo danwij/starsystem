@@ -40,7 +40,7 @@ float toon(vec3 P, vec3 N, bool flatSide, out vec3 tint, out vec3 dir){
     if(i==0) dir=L;
     if(l>0.) for(int j=0;j<uON;j++){
       vec3 c=uO[j].xyz-P; float t=dot(c,L);
-      if(t>.02 && t<d && length(c-L*t)<uO[j].w){ l=0.; break; }
+      if(t>.02*uO[j].w && t<d && length(c-L*t)<uO[j].w){ l=0.; break; }
     }
     l*=uL[i].w;
     if(l>best){ best=l; tint=uLC[i]; dir=L; }
@@ -57,7 +57,7 @@ vec3 sun(vec3 P, vec3 N, bool flatSide, out vec3 dir){
     float l=flatSide?.75:max(dot(N,L),0.); l*=smoothstep(0.,.35,l); // dusk
     if(l>0.) for(int j=0;j<uON;j++){
       vec3 c=uO[j].xyz-P; float t=dot(c,L);
-      if(t>.02 && t<d) l*=smoothstep(.86,1.1,length(c-L*t)/uO[j].w);
+      if(t>.02*uO[j].w && t<d) l*=smoothstep(.86,1.1,length(c-L*t)/uO[j].w);
     }
     l*=uL[i].w; sum+=l*mix(vec3(1.),uLC[i]*uLC[i],.4);
     if(l>best){ best=l; dir=L; }
@@ -442,7 +442,7 @@ void main(){ vec3 p=normalize(vP);
 export const finalMat = (color, depth) => mat('varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', /* glsl */`
 precision highp float; uniform sampler2D tScene; uniform highp sampler2D tDepth; uniform vec4 uHole[${MAX_HOLES}], uWave[${MAX_WAVES}];
 uniform int uHN; uniform vec2 uNF, uRes; varying vec2 vUv;
-float z(vec2 p){ return uNF.x*uNF.y/(uNF.y-(uNF.y-uNF.x)*texture2D(tDepth,p).x); }
+float z(vec2 p){ float d=texture2D(tDepth,p).x; return uNF.x/((1.-d)+d*uNF.x/uNF.y); } // exact even when near and far are extremely far apart
 void main(){ vec2 asp=vec2(uRes.x/uRes.y,1.), p=vUv; float here=z(vUv);
   for(int i=0;i<${MAX_WAVES};i++) if(uWave[i].w>0.){ vec2 d=(vUv-uWave[i].xy)*asp; float r=length(d)+1e-4, k=r-uWave[i].z;
     p+=d/r/asp*sin(k*70.)*exp(-k*k*60.)*uWave[i].w; }

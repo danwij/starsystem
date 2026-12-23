@@ -8,7 +8,7 @@ const SOFT = 0.05; // avoids infinite pull at zero distance
 /** Acceleration towards body b felt at distance d. */
 export function pull(b, d) {
   if (!b.m) return 0;
-  const a = b.m / (d * d + SOFT);
+  const a = b.m / (d * d + (b.soft ?? SOFT)); // soft is 0 in the realistic scale, where moons are closer than that
   if (!b.reach) return a;
   if (d >= b.reach) return 0;
   // The fade must be this sharp: a gentle one makes moon orbits wobble in step with the year and fly apart.
@@ -46,6 +46,11 @@ export function step(bodies, rocks, dt, land = () => {}) {
     b.vx += b.ax * dt; b.vy += b.ay * dt; b.vz += b.az * dt;
     b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
   }
+  stepRocks(bodies, rocks, dt, land);
+}
+
+/** The part of step() for rocks. */
+export function stepRocks(bodies, rocks, dt, land) {
   if (!rocks.length) return;
   // Same formula as pull(), on flat numbers: hundreds of rocks times dozens of bodies has to be quick.
   const solid = bodies.filter(b => b.m || b.group === 'moon' || b.group === 'rock'), h = new Float64Array(solid.length * 6);
@@ -65,6 +70,25 @@ export function step(bodies, rocks, dt, land = () => {}) {
     p.vx += ax * dt; p.vy += ay * dt; p.vz += az * dt;
     p.x = x + p.vx * dt; p.y = y + p.vy * dt; p.z = z + p.vz * dt;
   }
+}
+
+/**
+ * How long a step may be (at most `left`) in the realistic scale, where worlds are tiny and pull hard close by:
+ * a small part of an orbit, and never past something without noticing.
+ */
+export function safeStep(bodies, left, least) {
+  const list = bodies.filter(b => !b.held && b.group !== 'cloud' && b.group !== 'sky');
+  let t = left;
+  for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
+    const a = list[i], b = list[j];
+    if (!a.m && !b.m && !a.shot && !b.shot) continue;
+    const d = dist(a, b), v = Math.sqrt((a.vx - b.vx) ** 2 + (a.vy - b.vy) ** 2 + (a.vz - b.vz) ** 2);
+    const M = (a.reach && d > a.reach ? 0 : a.m) + (b.reach && d > b.reach ? 0 : b.m);
+    const fine = a.shot || b.shot ? 0.1 : 0.3; // an aimed shot has to end up exactly where it did when aiming
+    if (M) t = Math.min(t, Math.max(least, fine * Math.sqrt(d * d * d / M)));
+    if (v) t = Math.min(t, Math.max(1e-12, fine * Math.max(d, (a.r + b.r) * 0.8) / v));
+  }
+  return t;
 }
 
 /** The thing b would orbit: a planet whose neighbourhood it is in, otherwise the strongest-pulling heavier star. */
@@ -108,7 +132,7 @@ export function orbit(b, bodies, rocks = [], { ecc = 0, tilt = 0, dir = 1 } = {}
   if (!parent) return null;
   const h = hostOf(b, parent, bodies);
   const dx = b.x - h.x, dz = b.z - h.z, d = Math.hypot(dx, b.y - h.y, dz) || 1e-6;
-  const a = parent.reach ? pull(parent, d) : (h.m + (b.reach ? 0 : b.m)) / (d * d + SOFT);
+  const a = parent.reach ? pull(parent, d) : (h.m + (b.reach ? 0 : b.m)) / (d * d + (parent.soft ?? SOFT));
   const v = Math.sqrt(a * d * (1 - ecc)) * dir, flat = Math.hypot(dx, dz) || 1e-6;
   const ux = dz / flat * v * Math.cos(tilt), uy = v * Math.sin(tilt), uz = -dx / flat * v * Math.cos(tilt);
   // Two stars circle their shared balance point, so the partner has to swing the other way.

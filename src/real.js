@@ -4,7 +4,9 @@ import { SHOTS } from './catalog.js';
 
 /** Game seconds in one real second. */
 export const SECOND = 2 * Math.PI * Math.sqrt(36 ** 3 / 1000) / 31557600;
-const KMS = 36 / 149.6e6 / SECOND; // 1 km/s in game units per game second
+/** One kilometre in game units. */
+export const KM = 36 / 149.6e6;
+const KMS = KM / SECOND; // 1 km/s in game units per game second
 const C_KMS = 299792.458;
 export const LIGHT = C_KMS * KMS;
 
@@ -24,6 +26,17 @@ const REAL = {
   comet: [2e14, 5.5], asteroid: [1e15, 5], visitor: [4e9, 0.1],
 };
 export const massOf = b => (SHOTS[b.shot]?.real || REAL[b.kind])?.[0] ?? Infinity;
+
+// The rest of what the realistic scale needs: how many times as bright as the Sun, and black holes (the quasar has the mass of 10 million Suns).
+const BRIGHT = { reddwarf: 0.01, orange: 0.3, yellow: 1, blue: 5e4, redgiant: 1400, supergiant: 7e4, heartbeat: 1900, windy: 2.5e5, browndwarf: 1e-4, babystar: 1.1,
+  whitedwarf: 0.002, neutron: 0.03, pulsar: 0.03, magnetar: 0.03, quasar: 3e11 };
+const HOLES = { blackhole: [1e31, 14.8], quasar: [2e37, 2.95e7] };
+/** Real mass, radius and warm distance (see catalog.js) of a kind in game units, or null if it has none. */
+export function trueSize(kind) {
+  const r = REAL[kind] || HOLES[kind];
+  return r ? { m: trueMass(r[0]), r: r[1] * KM, warm: 36 * Math.sqrt(BRIGHT[kind] || 0) } : null;
+}
+export const trueMass = kg => kg / 2e27; // the Sun has mass 1000
 
 /** Energy in joules needed to blow b apart for good (its gravitational binding energy). */
 export const hold = b => { const r = SHOTS[b.shot]?.real || REAL[b.kind]; return r ? 0.6 * 6.674e-11 * r[0] ** 2 / (r[1] * 1000) : Infinity; };

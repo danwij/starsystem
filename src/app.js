@@ -150,7 +150,7 @@ function closeCard() { card = follow = null; $('card').hidden = true; window.spe
 
 function visit(b) {
   play('tap'); if (!b.shot) sticker(b.kind); showCard(b.shot || b.kind, b, true);
-  if (follow) view.zoomTo = Math.min(300, Math.max(9, b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8)));
+  if (follow) view.zoomTo = view.closeUp(b);
 }
 $('card-close').onclick = () => { play('tap'); closeCard(); };
 $('grow').onclick = () => { const { b } = card; play('tap'); world.grow(b); $('grow').hidden = !world.canGrow(b); $('explode').hidden = !world.canExplode(b); };
@@ -171,7 +171,7 @@ function showPush() {
 }
 $('push').oninput = showPush;
 /** The thing under the pointer, or else the place in space at that height. */
-const spot = (x, y, height = 0) => view.pick(x, y, world.bodies.filter(b => b.group !== 'cloud' && b.group !== 'sky')) || { y: height, ...view.floor(x, y, height) };
+const spot = (x, y, height) => view.pick(x, y, world.bodies.filter(b => b.group !== 'cloud' && b.group !== 'sky')) || view.floor(x, y, height);
 function drawAim(x, y) {
   const s = view.screen(aim), el = $('aim'), dx = x - s.x, dy = y - s.y, to = spot(x, y, aim.y);
   el.hidden = Math.hypot(dx, dy) < 9; el.classList.toggle('on-target', Boolean(to.id) && to !== aim);
@@ -214,8 +214,8 @@ showTab('stars');
 function placeAt(id, x, y) {
   if (SHOTS[id]) return fire(id, spot(x, y), view.ctl.target); // no aim: off to the middle of the view
   let b;
-  if (KINDS[id].group === 'sky') { const p = view.far(x, y); b = world.add(id, p.x, p.z, { y: p.y }); }
-  else { const p = view.floor(x, y); b = world.place(id, p.x, p.z); }
+  if (KINDS[id].group === 'sky') { const p = view.far(x, y), r = KINDS[id].r * view.skyScale; b = world.add(id, p.x, p.z, { y: p.y, r, size: r }); }
+  else { const p = view.floor(x, y); b = world.place(id, p.x, p.z, p.y); }
   if (!b) return;
   if (!armed) tip();
   play('drop'); sticker(id); showCard(id, KINDS[id].recipe ? null : b, false);
@@ -287,7 +287,7 @@ canvas.addEventListener('pointermove', e => {
     for (const o of press.family) { o.vx -= b.vx; o.vy -= b.vy; o.vz -= b.vz; }
     b.vx = b.vy = b.vz = 0;
   }
-  const p = b.group === 'sky' ? view.far(e.clientX, e.clientY) : { y: b.y, ...view.floor(e.clientX, e.clientY, b.y) };
+  const p = b.group === 'sky' ? view.far(e.clientX, e.clientY) : view.floor(e.clientX, e.clientY, b.y);
   const dx = p.x - b.x, dy = p.y - b.y, dz = p.z - b.z;
   for (const o of [b, ...press.family]) { o.x += dx; o.y += dy; o.z += dz; }
 });
@@ -393,6 +393,7 @@ const apply = {
   full: v => { if (document.fullscreenEnabled && v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
   lines: v => { view.setLines(v); if (!v) apply.full(true); }, // Auto means the best this screen can do
   fps: () => {}, // the loop reads it
+  scale: v => hint(v === 'real' ? 'Real sizes and distances: worlds are tiny dots until you visit them. For new games; saved ones stay as they are.' : 'Big worlds, close together. For new games; saved ones stay as they are.'),
 };
 function showSettings() {
   const best = bestHere();
@@ -455,6 +456,7 @@ if (settings.style === 'real') { // takes a few seconds: wait on the start scree
 function begin(fill, kept) {
   closeCard(); arm(null); tip(); toasts.length = 0; $('toast').hidden = true;
   view.clear(); world.clear(); // looks first, so nothing old flashes by
+  world.trueScale = settings.scale === 'real'; // a saved game brings its own
   document.body.classList.remove('in-menu'); started = true; view.ctl.autoRotate = false;
   const name = fill?.(world);
   slot = kept || { id: Date.now(), name: fill === solar ? 'Our Solar System' : name || sillyName() };
@@ -463,6 +465,7 @@ function begin(fill, kept) {
   if (fill === solar) tip(how, 6000);
   if (fill === surprise) tip(`Welcome to ${name}! ${how}`, how ? 6000 : 4000);
   if (!fill) tip('Drag a star up into space!', 6000);
+  else if (world.trueScale && !kept) tip('Real sizes and distances! Every dot is a world. Tap one to fly there.', 9000);
 }
 $('go-solar').onclick = () => begin(solar);
 $('go-random').onclick = () => begin(surprise);
@@ -481,7 +484,7 @@ function drawLabels() {
     if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && !b.shot) continue;
     const s = view.screen(b); if (!s.on) continue;
     const d = Math.hypot(b.x - view.cam.position.x, b.y - view.cam.position.y, b.z - view.cam.position.z);
-    if (b.group === 'moon' && d > 60) continue;
+    if (b.group === 'moon' && d > (world.trueScale ? 5 : 60)) continue;
     const r = (b.seen || b.size) / d * innerHeight / 0.828, y = s.y + r + 4, half = b.name.length * 5;
     if (taken.some(t => Math.abs(t.x - s.x) < t.half + half && Math.abs(t.y - y) < 19)) continue; // no names on top of names
     taken.push({ x: s.x, y, half });

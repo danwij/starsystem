@@ -1,6 +1,7 @@
 // What the player can choose on the settings screen. No graphics here, so it can be tested in Node.
 /** id: [title, [value, button text], ...]. The first choice is the default. */
 export const OPTIONS = {
+  scale: ['Scale of new games', ['fun', 'Fun'], ['real', 'Realistic']],
   style: ['Picture style', ['cartoon', 'Cartoon'], ['real', 'Realistic']],
   music: ['Music', [true, 'On'], [false, 'Off']],
   full: ['Screen', [false, 'Window'], [true, 'Full screen']],
