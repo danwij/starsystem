@@ -8,12 +8,13 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 // name, kind, distance, orbit {ecc, tilt}, overrides, moons [name, distance, radius, colours, dir, fact, temps (see catalog.js)]
 // Order, relative sizes, tilts, spin directions, moons and oval orbits follow the real ones; scales are squeezed.
 // The Sun stretches moon paths (Callisto: 8.0 to 9.0), so moons need room between them or they crash after some years.
-const GREY = ['#85858f', '#aeb0b8', '#d9dadd'], ICY = ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'];
+// Earth passes so close to Mars that a longer reach would pull the moons of Mars away.
+const GREY = ['#85858f', '#aeb0b8', '#d9dadd'], ICY = ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'], LUMPY = ['#5c4b40', '#85705f', '#ad9680'];
 const SOLAR = [
   ['Mercury', 'rocky', 17, { ecc: 0.15, tilt: 0.12 }, { r: 0.8, reach: 4, spin: 0.05, fact: 'The smallest planet and the closest to the Sun. A year here is only 88 days!' }, []],
   ['Venus', 'cloudy', 25, { tilt: 0.06 }, { r: 1.3, reach: 5, spin: -0.04, fact: 'The hottest planet of all. It also spins backwards!' }, []],
-  ['Earth', 'living', 36, {}, { fact: 'Our home! The only place we know of where things live.' }, [['The Moon', 3, 0.4, GREY, 1, 'Our Moon! Twelve astronauts have walked on it.']]],
-  ['Mars', 'desert', 46, { ecc: 0.04, tilt: 0.03 }, { reach: 5, fact: 'The red planet. Robots are driving around on it. It has the tallest volcano we know!' }, []],
+  ['Earth', 'living', 36, {}, { reach: 5.5, fact: 'Our home! The only place we know of where things live.' }, [['The Moon', 3, 0.4, GREY, 1, 'Our Moon! Twelve astronauts have walked on it.']]],
+  ['Mars', 'desert', 46, { ecc: 0.04, tilt: 0.03 }, { reach: 5, fact: 'The red planet. Robots are driving around on it. It has the tallest volcano we know!' }, [['Phobos', 1.95, 0.2, LUMPY, 1, 'A lumpy little moon that comes closer to Mars all the time. One day it will crash, or break up into a ring!'], ['Deimos', 2.6, 0.15, LUMPY, 1, 'So small that you could jump off it and never fall back down!']]],
   ['Ceres', 'dwarf', 57, { ecc: 0.02, tilt: 0.15 }, { r: 0.45, reach: 2, skin: { t: 'rock', c: GREY }, fact: 'The biggest thing in the asteroid belt. It is a dwarf planet.' }, []],
   ['Jupiter', 'gas', 79, { ecc: 0.03 }, { reach: 17.5, spin: 1.6, fact: 'The biggest planet. Its Great Red Spot is a storm wider than Earth!' }, [
     ['Io', 4.7, 0.42, ['#d8b83a', '#f2dc6a', '#fff3b0'], 1, 'A moon with hundreds of volcanoes!'],
@@ -37,7 +38,7 @@ export function solar(w) {
     orbit(p, w.bodies, [], o);
     for (const [mn, md, r, c, dir, fact, temps = KINDS[c === ICY ? 'ice' : 'moon'].temps] of moons) {
       const ma = rand(0, 6.283);
-      const m = w.add('moon', p.x + Math.cos(ma) * md, p.z + Math.sin(ma) * md, { name: mn, r, size: r, fact, temps, skin: { t: c === ICY ? 'ice' : 'rock', c } });
+      const m = w.add('moon', p.x + Math.cos(ma) * md, p.z + Math.sin(ma) * md, { name: mn, r, size: r, fact, temps, skin: { t: c === ICY ? 'ice' : c === LUMPY ? 'lump' : 'rock', c } });
       orbit(m, w.bodies, [], { dir });
     }
   }

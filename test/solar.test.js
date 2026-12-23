@@ -20,7 +20,7 @@ test('our solar system stays together for 10 Earth years', () => {
   for (const n of ['Mercury', 'Venus', 'Earth', 'Mars', 'Ceres', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']) assert.ok(get(n), `${n} is gone`);
   const r = dist(get('Earth'), get('The Sun'));
   assert.ok(r > 33 && r < 39, `Earth drifted to ${r}`);
-  for (const [m, p, max] of [['The Moon', 'Earth', 5], ['Io', 'Jupiter', 8], ['Callisto', 'Jupiter', 16], ['Titan', 'Saturn', 14], ['Triton', 'Neptune', 8], ['Charon', 'Pluto', 3]]) {
+  for (const [m, p, max] of [['The Moon', 'Earth', 5], ['Phobos', 'Mars', 3], ['Deimos', 'Mars', 4.2], ['Io', 'Jupiter', 8], ['Callisto', 'Jupiter', 16], ['Titan', 'Saturn', 14], ['Triton', 'Neptune', 8], ['Charon', 'Pluto', 3]]) {
     assert.ok(get(m), `${m} is gone`);
     assert.ok(dist(get(m), get(p)) < max, `${m} left ${p}`);
   }
