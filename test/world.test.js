@@ -163,3 +163,18 @@ test('small rocks break each other, moons melt together without stopping', () =>
   const left = a.gone ? b : a;
   assert.ok(w.bodies.length === 1 && Math.abs(left.vx - 4.5) < 0.01 && left.m === 0 && left.r > 0.42);
 });
+
+test('a saved game comes back and goes on exactly as it would have', () => {
+  const { w } = run(w => { solar(w); w.place('pulsar', 300, 0); w.shoot('dino', { x: 60, y: 0, z: 0 }, { x: 1, y: 0, z: 0 }, 1e-3); }, 3);
+  w.bodies[0].dying = w.bodies[1].held = true; w.bodies[2].donor = w.bodies[0]; // what must not come back
+  const back = new World(), kept = JSON.parse(JSON.stringify(w.save()));
+  kept.bodies.push({ ...kept.bodies[1], id: 999, kind: 'gone-in-this-version' });
+  back.load(kept);
+  assert.equal(back.bodies.length, w.bodies.length);
+  assert.equal(back.rocks.length, w.rocks.length);
+  assert.ok(!back.bodies.some(b => b.dying || b.held || b.donor));
+  assert.ok(back.add('rocky', 500, 0).id > 999, 'new things get ids of their own');
+  w.bodies[0].dying = w.bodies[1].held = false; back.remove(back.bodies.at(-1));
+  for (let i = 0; i < 240; i++) { w.update(DT); back.update(DT); }
+  assert.deepEqual(back.bodies.map(b => [b.name, b.x, b.z, b.temp]), w.bodies.map(b => [b.name, b.x, b.z, b.temp]));
+});

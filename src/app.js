@@ -1,7 +1,7 @@
 // Glue: buttons and fingers on one side, the world and its picture on the other.
 import { KINDS, SECRETS, SHOTS, TABS, info } from './catalog.js';
 import { World, DT } from './world.js';
-import { solar, surprise } from './systems.js';
+import { solar, surprise, sillyName } from './systems.js';
 import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
 import { TIMES, energy, like, massOf, speedText, toSpeed } from './real.js';
@@ -18,6 +18,7 @@ if (web) { // making the shaders freezes the page for a while, so first let it s
 const view = new View(canvas);
 const world = new World(onEvent);
 let speed = 1, armed = null, aim = null, card = null, follow = null, names = true, started = false;
+let slot = null, touched = false; // slot: the saved game this one is kept as. touched: something was changed, so it is worth keeping
 
 // ---------------------------------------------------------------- pictures for buttons and stickers
 const pics = {}, picSets = {};
@@ -152,6 +153,7 @@ function visit(b) {
   if (follow) view.zoomTo = Math.min(300, Math.max(9, b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8)));
 }
 $('card-close').onclick = () => { play('tap'); closeCard(); };
+$('card-buttons').addEventListener('click', () => { touched = true; });
 $('grow').onclick = () => { const { b } = card; play('tap'); world.grow(b); $('grow').hidden = !world.canGrow(b); $('explode').hidden = !world.canExplode(b); };
 $('flare').onclick = () => world.flare(card.b);
 $('explode').onclick = () => { world.boom(card.b); $('grow').hidden = $('explode').hidden = true; };
@@ -182,7 +184,7 @@ function fire(id, from, to) {
   const plan = to.id && world.aim(id, from, to, push()); // let go on a thing: make sure to hit it
   const b = world.shoot(id, from, plan?.dir || { x: x / d, y: y / d, z: z / d }, push());
   if (!b) return;
-  play('whoosh'); showCard(id, b, false);
+  touched = true; play('whoosh'); showCard(id, b, false);
   if (plan && !plan.hit) return tip(`${to.name} is too hard to hit from here! Try another speed or another place.`, 5000);
   const wait = 100 / (toSpeed(push()) * speed); // seconds to cross a good part of the screen
   if (speed) tip(wait < 0.5 ? 'Whoosh! Too fast to see? Slow down time!' : wait > 60 ? 'It is on its way! Speed up time to see it move.' : '', 5000);
@@ -217,7 +219,7 @@ function placeAt(id, x, y) {
   else { const p = view.floor(x, y); b = world.place(id, p.x, p.z); }
   if (!b) return;
   if (!armed) tip();
-  play('drop'); sticker(id); showCard(id, KINDS[id].recipe ? null : b, false);
+  touched = true; play('drop'); sticker(id); showCard(id, KINDS[id].recipe ? null : b, false);
 }
 
 let carry = null; // something on its way from the tray
@@ -292,7 +294,7 @@ canvas.addEventListener('pointermove', e => {
 });
 function letGo() {
   const { b, family } = press;
-  b.held = false;
+  b.held = false; touched = true;
   if (b.gone) return;
   world.settle(b);
   for (const o of family) { o.vx += b.vx; o.vy += b.vy; o.vz += b.vz; }
@@ -334,6 +336,55 @@ addEventListener('keydown', e => {
   if (e.key === ' ' && e.target === document.body && !document.body.classList.contains('in-menu')) $('pause').click();
 });
 
+// ---------------------------------------------------------------- saved games: each game is kept by itself, from the first thing you change in it
+const saves = new Map(); // id -> { id, name, when, world }
+try {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('save:')) {
+    try { const s = JSON.parse(localStorage.getItem(key)); if (Array.isArray(s.world.bodies)) saves.set(s.id, s); } catch { /* a broken one is skipped */ }
+  }
+} catch { /* nothing can be kept here */ }
+const put = s => localStorage.setItem(`save:${s.id}`, JSON.stringify(s));
+let full = false;
+function store() {
+  if (!touched || press?.b.held) return; // while something is dragged, what circles it has no speed of its own
+  Object.assign(slot, { when: Date.now(), world: world.save() });
+  try { put(slot); saves.set(slot.id, slot); full = false; } catch {
+    if (!full) tip('No room to keep this game! Take away an old one on the start screen.', 7000);
+    full = true;
+  }
+}
+setInterval(store, 15000); addEventListener('pagehide', store);
+
+const many = (n, word) => (n ? `${n} ${word}${n > 1 ? 's' : ''}` : '');
+const tally = bodies => ['star', 'planet', 'moon'].map(g => many(bodies.filter(b => b.group === g).length, g)).filter(Boolean).join(', ') || many(bodies.length, 'thing') || 'Empty space';
+const day = new Intl.DateTimeFormat('en', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+/** The saved games on the start screen, the last one played first: a picture of its heaviest things, its name, what is in it and when it was played. */
+function showSaves() {
+  $('saves').hidden = !saves.size;
+  $('saves-list').replaceChildren(...[...saves.values()].sort((a, b) => b.when - a.when).map(s => {
+    const el = document.createElement('div'), { bodies } = s.world;
+    el.className = 'save panel';
+    el.innerHTML = '<button class="open"><canvas width="176" height="176"></canvas></button><input maxlength="24" aria-label="Name" title="Change the name" enterkeyhint="done"><small></small><button class="round small del"><svg><use href="#i-close"/></svg><span>Sure?</span></button>';
+    const [open, name, about, del] = el.children;
+    const icon = [...new Set([...bodies].sort((a, b) => b.m - a.m).map(b => b.kind))].filter(k => view.thumbs[k]).slice(0, 3);
+    open.firstChild.getContext('2d').drawImage(icon.length ? groupPic(icon) : pics['#empty'], 0, 0);
+    about.textContent = `${tally(bodies)}\n${day.format(s.when)}`;
+    const label = () => { name.value = s.name; open.ariaLabel = `Play ${s.name}`; del.ariaLabel = `Take away ${s.name}`; del.classList.remove('sure'); };
+    label();
+    el.onclick = e => { if (!e.target.closest('input, .del')) { begin(w => w.load(s.world), s); tip(`Welcome back to ${s.name}!`, 4000); } }; // the whole card, not only the picture
+    name.onchange = () => { s.name = name.value.trim() || s.name; label(); try { put(s); } catch { /* the old name stays */ } };
+    name.onkeydown = e => { if (e.key === 'Enter') name.blur(); };
+    del.onclick = () => { // twice: once to ask, once to do it
+      if (!del.classList.contains('sure')) { del.classList.add('sure'); del.ariaLabel = `Really take away ${s.name}?`; return; }
+      saves.delete(s.id); try { localStorage.removeItem(`save:${s.id}`); } catch { /* it is off the list anyway */ }
+      if (slot === s) touched = false; // still being played: kept again only when it changes again
+      play('small'); showSaves(); ($('saves-list').querySelector('.open') || $('go-solar')).focus();
+    };
+    del.onblur = label;
+    return el;
+  }));
+}
+
 // ---------------------------------------------------------------- settings
 const stored = (() => { try { return JSON.parse(localStorage.getItem('settings')); } catch { return null; } })();
 const bestHere = () => bestLines(Math.round(screen.height * devicePixelRatio)); // asked every time: the window may move to another screen
@@ -343,7 +394,7 @@ const apply = {
   style: async v => {
     hint('Mixing the realistic paint...');
     await view.setReal(v === 'real');
-    hint(); drawPics(); document.body.classList.toggle('real', view.real);
+    hint(); drawPics(); showSaves(); document.body.classList.toggle('real', view.real);
   },
   music: v => { sound.music = v; tune(); },
   full: v => { if (document.fullscreenEnabled && v !== Boolean(document.fullscreenElement)) (v ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => change('full', Boolean(document.fullscreenElement))); },
@@ -377,7 +428,7 @@ $('options').append(...Object.entries(OPTIONS).map(([id, [title, ...choices]]) =
 // Esc leaves full screen without asking us, so follow what really happened.
 document.addEventListener('fullscreenchange', () => change('full', Boolean(document.fullscreenElement)));
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
-$('quit').onclick = () => window.close();
+$('quit').onclick = () => { store(); window.close(); };
 if (web) { $('quit').hidden = true; settings.full = false; } // web version: a page cannot close its tab, or go full screen before a click
 
 // Desktop version only: main.js passes the version number. The web version is always the newest; web.yml writes its date in the page.
@@ -405,11 +456,14 @@ if (settings.style === 'real') { // takes a few seconds: wait on the start scree
 } else document.body.classList.remove('loading');
 
 // ---------------------------------------------------------------- start screen
-function begin(fill) {
+/** kept: the saved game that `fill` brings back. */
+function begin(fill, kept) {
+  store(); // the game we are leaving
   closeCard(); arm(null); tip(); toasts.length = 0; $('toast').hidden = true;
   view.clear(); world.clear(); // looks first, so nothing old flashes by
   document.body.classList.remove('in-menu'); started = true; view.ctl.autoRotate = false;
   const name = fill?.(world);
+  slot = kept || { id: Date.now(), name: fill === solar ? 'Our Solar System' : name || sillyName() }; touched = false;
   view.lookAtAll(world); play('drop');
   const how = matchMedia('(pointer: coarse)').matches ? 'Slide two fingers to move around!' : '';
   if (fill === solar) tip(how, 6000);
@@ -419,7 +473,8 @@ function begin(fill) {
 $('go-solar').onclick = () => begin(solar);
 $('go-random').onclick = () => begin(surprise);
 $('go-empty').onclick = () => begin(null);
-$('home').onclick = () => { play('tap'); closeCard(); arm(null); document.body.classList.add('in-menu'); $('go-back').hidden = !started; };
+$('home').onclick = () => { play('tap'); closeCard(); arm(null); store(); showSaves(); document.body.classList.add('in-menu'); $('go-back').hidden = !started; };
+showSaves();
 $('go-back').onclick = () => { play('tap'); document.body.classList.remove('in-menu'); };
 for (const [id, pic] of [['go-solar', 'ringed'], ['go-random', '#random'], ['go-empty', '#empty']]) setPic($(id).querySelector('canvas'), pic);
 

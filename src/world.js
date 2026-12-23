@@ -86,6 +86,19 @@ export class World {
   /** Everything as it is now, to try things out in without anyone noticing. */
   copy() { return Object.assign(new World(), { bodies: this.bodies.map(b => ({ ...b })), t: this.t, show: this.show, tick: this.tick, seq: this.seq }); }
 
+  /** Everything as plain data, to come back to later. Shows under way (see after) are not kept, so a star about to explode waits to be asked again. */
+  save() {
+    const { bodies, rocks, t, show, tick } = this;
+    return structuredClone({ bodies: bodies.map(b => ({ ...b, donor: null, held: false, dying: false })), rocks: rocks.filter(p => !p.dead), t, show, tick });
+  }
+
+  /** Back to what save() gave. Things an older or newer game knew, but this one does not, are left out. */
+  load(data) {
+    const { bodies, rocks = [], t = 0, show = 0, tick = 0 } = structuredClone(data), known = bodies.filter(b => KINDS[b.kind] && (!b.shot || SHOTS[b.shot]));
+    this.clear();
+    Object.assign(this, { bodies: known, rocks, t, show, tick, seq: Math.max(0, ...bodies.map(b => b.id)) });
+  }
+
   /**
    * Which way to shoot (see shoot) to hit `goal`, which moves, while gravity bends the path.
    * Tries shots in a copy of the world and corrects by how far they miss. hit: false if no way was found; then dir is only a good guess.

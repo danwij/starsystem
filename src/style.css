@@ -113,6 +113,20 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 .choices canvas { width: 82%; aspect-ratio: 1; border-radius: 50%; border: 4px solid var(--ink); background: var(--pic); }
 .choices button:hover canvas { rotate: 6deg; }
 .choices canvas { transition: rotate .25s; }
+#saves { display: grid; justify-items: center; gap: 14px; }
+#saves h2 { font-size: 24px; color: #fbf1d9; background: #0b2233; border-radius: 12px; padding: 6px 16px 4px; } /* dark plate: planets pass behind it */
+#saves-list { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; max-width: 1240px; }
+.save { display: grid; grid-template: 'pic name del' 'pic about del' / 84px minmax(0, 1fr) auto; align-items: center; gap: 2px 12px; width: min(420px, 86vw); padding: 10px 12px; cursor: pointer; }
+.save .open { grid-area: pic; width: 84px; height: 84px; padding: 0; border-radius: 50%; overflow: hidden; background: var(--pic); }
+.save canvas { display: block; width: 100%; height: 100%; }
+.save input { grid-area: name; align-self: end; min-width: 0; padding: 0; font: inherit; font-size: 22px; font-weight: 800; color: inherit; background: none; border: 0; border-bottom: 3px dashed transparent; text-overflow: ellipsis; cursor: text; user-select: text; -webkit-user-select: text; }
+.save input:hover { border-bottom-color: var(--soft); }
+.save input:focus { outline: 0; border-bottom: 3px solid var(--sea); }
+.save small { grid-area: about; align-self: start; font-size: 15px; line-height: 1.25; color: var(--soft); white-space: pre-line; }
+.save .del { grid-area: del; }
+.save .del span, .save .del.sure svg { display: none; }
+.save .del.sure { width: auto; padding: 0 14px; border-radius: 30px; background: var(--coral); }
+.save .del.sure span { display: inline; }
 .below { display: flex; gap: 18px; }
 .below button { display: flex; align-items: center; gap: 10px; font-size: 24px; padding: 12px 26px 10px; }
 #go-back { background: var(--sun); }
@@ -122,7 +136,7 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #update:focus-visible { outline: 4px solid var(--sea); outline-offset: 3px; }
 #loading { display: none; font-size: 24px; color: #fbf1d9; } /* light in both styles: it shows on the dark page */
 .loading #loading { display: block; }
-.loading :is(.choices, .below, #about, #update) { display: none; }
+.loading :is(.choices, #saves, .below, #about, #update) { display: none; }
 canvas#space { transition: opacity .8s; }
 .loading canvas#space { opacity: 0; }
 
