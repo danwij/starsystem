@@ -77,8 +77,9 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #items canvas { width: 84px; height: 84px; border-radius: 50%; background: var(--pic); border: var(--line); transition: transform .15s; }
 #items button:hover canvas { transform: scale(1.06) rotate(-3deg); }
 #ghost { position: fixed; width: 92px; height: 92px; margin: -46px 0 0 -46px; pointer-events: none; z-index: 20; }
-#aim { position: fixed; height: 6px; margin-top: -3px; border-radius: 3px; background: var(--coral); transform-origin: 0 50%; pointer-events: none; }
-#aim::after { content: ''; position: absolute; right: -8px; top: -11px; border: 14px solid transparent; border-left: 22px solid var(--coral); border-right: 0; }
+#aim { position: fixed; height: 6px; margin-top: -3px; border-radius: 3px; color: var(--coral); background: currentColor; transform-origin: 0 50%; pointer-events: none; }
+#aim::after { content: ''; position: absolute; right: -8px; top: -11px; border: 14px solid transparent; border-left: 22px solid currentColor; border-right: 0; }
+#aim.on-target { color: #4fd668; }
 #tip { position: fixed; left: 50%; bottom: 232px; transform: translateX(-50%); background: var(--ink); color: var(--paper); padding: 10px 22px 8px; border-radius: 22px; font-size: 20px; pointer-events: none; white-space: nowrap; }
 
 /* ---- card ---- */

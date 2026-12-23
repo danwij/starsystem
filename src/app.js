@@ -172,8 +172,8 @@ $('push').oninput = showPush;
 /** The thing under the pointer, or else the place in space at that height. */
 const spot = (x, y, height = 0) => view.pick(x, y, world.bodies.filter(b => b.group !== 'cloud' && b.group !== 'sky')) || { y: height, ...view.floor(x, y, height) };
 function drawAim(x, y) {
-  const s = view.screen(aim), el = $('aim'), dx = x - s.x, dy = y - s.y;
-  el.hidden = Math.hypot(dx, dy) < 9;
+  const s = view.screen(aim), el = $('aim'), dx = x - s.x, dy = y - s.y, to = spot(x, y, aim.y);
+  el.hidden = Math.hypot(dx, dy) < 9; el.classList.toggle('on-target', Boolean(to.id) && to !== aim);
   el.style.cssText = `left:${s.x}px;top:${s.y}px;width:${Math.hypot(dx, dy)}px;transform:rotate(${Math.atan2(dy, dx)}rad)`;
 }
 function fire(id, from, to) {
@@ -438,8 +438,9 @@ function loop(now) {
   if (!due(now, settings.fps)) return;
   // Right after loading, `now` can lie seconds before `last`. Without the max, time would stand still for that long.
   const real = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
-  const pace = Math.min(1, speed); // below normal speed the steps get smaller, not fewer, so everything still moves smoothly
-  saved += real * (speed && Math.max(1, speed));
+  const rate = aim ? 0 : speed; // time waits while you aim
+  const pace = Math.min(1, rate); // below normal speed the steps get smaller, not fewer, so everything still moves smoothly
+  saved += real * (rate && Math.max(1, rate));
   let steps = 0;
   // Never fall behind for long: on a slow computer time simply runs slower.
   while (saved >= DT && steps < 32) { world.update(DT * pace, DT); saved -= DT; steps++; }
