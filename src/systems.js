@@ -8,6 +8,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 // name, kind, distance, orbit {ecc, tilt}, overrides, moons [name, distance, radius, colours, dir, fact, temps (see catalog.js)]
 // Order, relative sizes, tilts, spin directions, moons and oval orbits follow the real ones; scales are squeezed.
 // The Sun stretches moon paths (Callisto: 8.0 to 9.0), so moons need room between them or they crash after some years.
+// Closer than 1.6 times a planet's radius a moon is torn apart (see meet), so Io cannot be any nearer.
 // Earth passes so close to Mars that a longer reach would pull the moons of Mars away.
 const GREY = ['#85858f', '#aeb0b8', '#d9dadd'], ICY = ['#8cc7e0', '#c0e6f2', '#f4fcff', '#b56a4a'], LUMPY = ['#5c4b40', '#85705f', '#ad9680'];
 const SOLAR = [
@@ -17,8 +18,8 @@ const SOLAR = [
   ['Mars', 'desert', 46, { ecc: 0.04, tilt: 0.03 }, { reach: 5, fact: 'The red planet. Robots are driving around on it. It has the tallest volcano we know!' }, [['Phobos', 1.95, 0.2, LUMPY, 1, 'A lumpy little moon that comes closer to Mars all the time. One day it will crash, or break up into a ring!'], ['Deimos', 2.6, 0.15, LUMPY, 1, 'So small that you could jump off it and never fall back down!']]],
   ['Ceres', 'dwarf', 57, { ecc: 0.02, tilt: 0.15 }, { r: 0.45, reach: 2, skin: { t: 'rock', c: GREY }, fact: 'The biggest thing in the asteroid belt. It is a dwarf planet.' }, []],
   ['Jupiter', 'gas', 79, { ecc: 0.03 }, { reach: 17.5, spin: 1.6, fact: 'The biggest planet. Its Great Red Spot is a storm wider than Earth!' }, [
-    ['Io', 4.7, 0.42, ['#d8b83a', '#f2dc6a', '#fff3b0'], 1, 'A moon with hundreds of volcanoes!'],
-    ['Europa', 5.6, 0.36, ICY, 1, 'An icy moon with a hidden ocean. Could something swim in there?'],
+    ['Io', 4.8, 0.42, ['#d8b83a', '#f2dc6a', '#fff3b0'], 1, 'A moon with hundreds of volcanoes!'],
+    ['Europa', 5.65, 0.36, ICY, 1, 'An icy moon with a hidden ocean. Could something swim in there?'],
     ['Ganymede', 6.8, 0.55, ['#8a7a68', '#b5a48c', '#dccfb8'], 1, 'The biggest moon in the solar system. It is bigger than Mercury!'],
     ['Callisto', 8.5, 0.5, ['#55483f', '#7d6b5c', '#b8a58f'], 1, 'One of the most cratered places we know.']]],
   ['Saturn', 'ringed', 114, { ecc: 0.04, tilt: 0.04 }, { reach: 16, spin: 1.4, fact: 'The planet with the brightest rings. It is so light that it would float in a giant bathtub!' }, [
@@ -45,8 +46,9 @@ export function solar(w) {
   const sun = w.bodies[0];
   w.belt(sun, 53, 60, 260);
   w.belt(sun, 188, 222, 260, 1);
-  const c = w.add('comet', 106, -64, { y: 45, name: 'Halley’s Comet', fact: 'It visits us every 76 years. The next time is in 2061!' });
-  orbit(c, w.bodies, [], { ecc: 0.8, tilt: 0.3, dir: -1 }); // Halley really does go round backwards
+  const c = w.add('comet', 106, -64, { y: 45, sunOnly: true, name: 'Halley’s Comet', fact: 'It visits us every 76 years. The next time is in 2061!' });
+  // Halley really does go round backwards. This steep path stays clear of every planet.
+  orbit(c, w.bodies, [], { ecc: 0.86, tilt: 0.6, dir: -1 });
   w.evenOut();
 }
 

@@ -28,7 +28,8 @@ export function step(bodies, rocks, dt, land = () => {}) {
     if (!a.m && !b.m) continue;
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz) || 1e-6; // Math.hypot is ~10x slower
-    const pa = pull(b, d) / d, pb = pull(a, d) / d;
+    // sunOnly: planets here pull so hard that they would soon throw a comet out of its path.
+    const pa = a.sunOnly && b.reach ? 0 : pull(b, d) / d, pb = b.sunOnly && a.reach ? 0 : pull(a, d) / d;
     a.ax += dx * pa; a.ay += dy * pa; a.az += dz * pa;
     b.ax -= dx * pb; b.ay -= dy * pb; b.az -= dz * pb;
     // Close, heavy, dead stars lose energy to gravitational waves and spiral together (sped up a lot).

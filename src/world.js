@@ -142,7 +142,7 @@ export class World {
   }
 
   settle(b) {
-    b.shot = null; // from now on it is just a thing in space
+    b.shot = null; b.sunOnly = false; // from now on it is just a thing in space
     if (b.fixed) return;
     const k = KINDS[b.kind];
     if (b.kind === 'comet') orbit(b, this.bodies, this.rocks, { ecc: 0.72, tilt: rand(-0.3, 0.3) });
