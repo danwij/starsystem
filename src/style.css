@@ -133,6 +133,7 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #about { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
 #about button { font-size: 18px; padding: 8px 16px 6px; }
 #update, #version:not(:empty) { font-size: 20px; color: #fbf1d9; background: #0b2233; border-radius: 12px; padding: 8px 16px; } /* dark plate: planets pass behind it */
+#update { color: #0a1722; background: var(--sun); font-weight: 800; } /* right under the title: saved games can push the end of the start screen out of the window */
 #update:focus-visible { outline: 4px solid var(--sea); outline-offset: 3px; }
 #loading { display: none; font-size: 24px; color: #fbf1d9; } /* light in both styles: it shows on the dark page */
 .loading #loading { display: block; }

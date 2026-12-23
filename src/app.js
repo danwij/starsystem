@@ -437,10 +437,12 @@ async function checkUpdate() {
 }
 const showUpdate = text => { $('update').textContent = text; $('update').hidden = false; };
 if (!web) { showVersion(); $('check').hidden = false; }
-$('check').onclick = async () => {
-  play('tap'); showVersion(': checking...');
-  showVersion({ newest: ' is the newest!', old: ' is not the newest', error: ': could not check. Is the internet on?' }[await checkUpdate()]);
-};
+/** quiet: at every start of the game, where no internet is nothing to talk about. */
+async function check(quiet) {
+  showVersion(': checking...');
+  showVersion({ newest: ' is the newest!', old: ' is not the newest', error: quiet ? '' : ': could not check. Is the internet on?' }[await checkUpdate()]);
+}
+$('check').onclick = () => { play('tap'); check(); };
 $('settings-close').onclick = () => $('settings').close();
 hint(); view.setLines(settings.lines); apply.music(settings.music);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
@@ -517,5 +519,5 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-// main.js calls startFull (a page may not go full screen by itself), checkUpdate and showUpdate. The rest is handy in the developer console.
-window.game = { world, view, settings, startFull: () => apply.full(settings.full), checkUpdate, showUpdate };
+// main.js calls startFull (a page may not go full screen by itself), checkUpdate (at every start) and showUpdate. The rest is handy in the developer console.
+window.game = { world, view, settings, startFull: () => apply.full(settings.full), checkUpdate: () => check(true), showUpdate };
