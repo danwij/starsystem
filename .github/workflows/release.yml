@@ -41,7 +41,9 @@ jobs:
           name: ${{ matrix.system }}
           path: |
             dist/StarPlayground-*
-            !dist/*.blockmap
+            dist/latest.yml
+            dist/latest-linux.yml
+            !dist/*.dmg.blockmap
           if-no-files-found: error
   publish:
     needs: build
@@ -54,6 +56,7 @@ jobs:
         with:
           path: files
           merge-multiple: true
+      - run: ls files/latest.yml files/latest-linux.yml files/StarPlayground-Setup.exe.blockmap # without these the game cannot update itself
       - run: gh release create "v$VERSION" files/* --title "Star Playground $VERSION" --target "$GITHUB_SHA" --generate-notes --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
@@ -65,4 +68,4 @@ jobs:
             | Mac, macOS 13 or newer | `StarPlayground-mac.dmg` |
             | Linux | `.AppImage`, or the `.tar.gz` |
 
-            To update, install it over the old one. [First start on Windows and Mac](https://github.com/danwij/starsystem#on-your-computer)
+            The installed Windows game and the Linux `.AppImage` (from 1.0.8 on) update themselves. The others: install it over the old one. [First start on Windows and Mac](https://github.com/danwij/starsystem#on-your-computer)

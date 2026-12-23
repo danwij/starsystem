@@ -6,7 +6,7 @@ import { orbit, parentOf } from './physics.js';
 import { View } from './view.js';
 import { TIMES, energy, like, massOf, speedText, toSpeed } from './real.js';
 import { play, sound, tune } from './sound.js';
-import { OPTIONS, bestLines, clean, limiter } from './settings.js';
+import { OPTIONS, bestLines, clean, limiter, newer } from './settings.js';
 
 const $ = id => document.getElementById(id);
 const canvas = $('space');
@@ -379,6 +379,24 @@ document.addEventListener('fullscreenchange', () => change('full', Boolean(docum
 $('gear').onclick = $('go-settings').onclick = () => { play('tap'); showSettings(); $('settings').showModal(); };
 $('quit').onclick = () => window.close();
 if (web) { $('quit').hidden = true; settings.full = false; } // web version: a page cannot close its tab, or go full screen before a click
+
+// Desktop version only: main.js passes the version number. The web version is always the newest; web.yml writes its date in the page.
+const version = new URLSearchParams(location.search).get('version');
+const showVersion = (more = '') => { $('version').textContent = `Version ${version}${more}`; };
+async function checkUpdate() {
+  try {
+    const { tag_name } = await (await fetch('https://api.github.com/repos/danwij/starsystem/releases/latest', { cache: 'no-store', signal: AbortSignal.timeout(10000) })).json();
+    if (!tag_name) return 'error'; // GitHub sent an error
+    $('update').hidden = !newer(tag_name, version);
+    return $('update').hidden ? 'newest' : 'old';
+  } catch { return 'error'; } // no internet: play on
+}
+const showUpdate = text => { $('update').textContent = text; $('update').hidden = false; };
+if (!web) { showVersion(); $('check').hidden = false; }
+$('check').onclick = async () => {
+  play('tap'); showVersion(': checking...');
+  showVersion({ newest: ' is the newest!', old: ' is not the newest', error: ': could not check. Is the internet on?' }[await checkUpdate()]);
+};
 $('settings-close').onclick = () => $('settings').close();
 hint(); view.setLines(settings.lines); apply.music(settings.music);
 if (settings.style === 'real') { // takes a few seconds: wait on the start screen instead of showing cartoons first
@@ -452,5 +470,5 @@ function loop(now) {
 }
 requestAnimationFrame(loop);
 
-// main.js calls startFull: a page may not go full screen by itself. The rest is handy in the developer console.
-window.game = { world, view, settings, startFull: () => apply.full(settings.full) };
+// main.js calls startFull (a page may not go full screen by itself), checkUpdate and showUpdate. The rest is handy in the developer console.
+window.game = { world, view, settings, startFull: () => apply.full(settings.full), checkUpdate, showUpdate };

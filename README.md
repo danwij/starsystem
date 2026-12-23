@@ -16,7 +16,7 @@ In a browser: https://danwij.github.io/starsystem/ (on a computer, tablet or pho
 
 The game is not code-signed, so Windows shows a SmartScreen warning the first time: choose *More info*, then *Run anyway*. A Mac blocks the game the first time: go to *System Settings*, *Privacy & Security* and choose *Open Anyway*.
 
-When it starts, the game asks GitHub whether there is a newer version. If so, the start screen shows a link to it. Install it over the old one.
+When it starts, the game asks GitHub whether there is a newer version. The Windows installer version and the Linux AppImage then download it by themselves and install it when you quit (or click the link on the start screen to do it now). On a Mac, and for the `.zip` and `.tar.gz`, the start screen shows a link: install it over the old one. The start screen also shows the version number and a *Check for updates* button; in a browser it shows when the game was last updated.
 
 ### How to play
 

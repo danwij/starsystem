@@ -28,6 +28,8 @@ jobs:
           cp --parents node_modules/three/{LICENSE,build/three.module.js,build/three.core.js,examples/jsm/controls/OrbitControls.js} dist/web
           cp --parents node_modules/@fontsource-variable/grandstander/{LICENSE,files/grandstander-latin-wght-normal.woff2} dist/web
           sed -i 's|\.\./node_modules|./node_modules|g' dist/web/index.html dist/web/style.css
+          sed -i "s|<span id=\"version\"[^>]*>|&Updated $(date -u +'%-d %B %Y, %H:%M') UTC|" dist/web/index.html
+          grep -q '>Updated ' dist/web/index.html # shows on the start screen
       - uses: actions/upload-pages-artifact@v5
         with:
           path: dist/web
