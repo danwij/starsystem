@@ -1,7 +1,7 @@
 // The rules of the universe: what exists, what happens when things meet, grow old or get hot.
 // Knows nothing about graphics; it reports what happened through `on(type, data)`.
 import { KINDS, SHOTS } from './catalog.js';
-import { step, stepRocks, safeStep, orbit, dist, pull, parentOf, isCompact } from './physics.js';
+import { step, stepRocks, safeStep, orbit, dist, pull, parentOf, isCompact, covers, shaded } from './physics.js';
 import { KM, crashEnergy, hold, realLight, toSpeed, trueSize } from './real.js';
 
 export const DT = 1 / 120;
@@ -16,6 +16,7 @@ const pick = list => list[Math.floor(Math.random() * list.length)];
 const isStar = b => b.group === 'star';
 const sq = x => x * x;
 const AXES = ['x', 'y', 'z'], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], toXYZ = ([x, y, z]) => ({ x, y, z });
+const ENGINE = 0.003, TRUE_ENGINE = 1e-4; // how fast a Star Engine speeds up its star: weak enough to keep even Pluto. A real one would need millions of years
 const AIM_STEPS = 8000; // shortcut: aiming gives up after this much trying, so the picture never freezes for long. Aim in a worker if slow shots need more
 
 export class World {
@@ -64,9 +65,58 @@ export class World {
   /** Turn b into another kind, keeping place, speed and the name the player gave it (`named`). `size` eases towards the new radius. */
   become(b, kind, extra = {}) {
     const size = b.size;
+    if (b.built) this.unbuild(b); // nothing people make survives that
     Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0, shot: null }, b.named && { name: b.name }, extra);
     b.size = size;
     this.on('changed', b);
+  }
+
+  /**
+   * Builds a dyson, ringworld or engine around a star. It is a part of the star, so it goes wherever that goes.
+   * shell: its distance from the middle of the star. In the fun scale it sits close to the star, clear of all planets. The ring,
+   * and everything in the realistic scale, belongs in the comfy zone, where no planet passes if there is such a place (around the Sun: between Earth and Mars).
+   */
+  build(b, id) {
+    const planets = this.bodies.filter(p => p.group === 'planet').map(p => dist(p, b)), spots = [1.13, 1.25, 1, 1.38, 0.9].map(k => k * b.warm);
+    const free = spots.find(r => planets.every(d => Math.abs(d - r) > r * 0.08)) || spots[0];
+    Object.assign(b, { built: id, shell: id === 'ringworld' || this.trueScale ? free : b.r * 2, sides: {} });
+    this.on('changed', b);
+  }
+
+  /** Only loose pieces are left of what was built around b. */
+  unbuild(b) {
+    this.debris(b, 60, b.shell / b.r, 5);
+    delete b.built; delete b.shell; delete b.sides;
+    this.on('changed', b);
+  }
+
+  /** Whatever flies into something built around a star breaks: small rocks themselves, but worlds and stars tear it to pieces. */
+  breach() {
+    for (const s of [...this.bodies]) {
+      if (!s.built || s.gone) continue;
+      const sides = {}; // which things are inside. A new object every time: copy() shares the old one
+      for (const o of s.held ? [] : [...this.bodies]) {
+        if (o === s || o.gone || o.held || o.fixed || o.jumped > this.t) continue;
+        const inside = sides[o.id] = dist(o, s) < s.shell;
+        if (inside === (s.sides[o.id] ?? inside) || !covers(s, o)) continue;
+        if (o.shot) this.on('hit', { shot: o, target: s, e: crashEnergy(o, s) });
+        if (o.group === 'rock') { this.shatter(o); continue; }
+        this.on('crash', { a: s, b: o });
+        if (o.temps) o.hot = Math.max(o.hot, 0.5);
+        this.unbuild(s);
+        break;
+      }
+      if (s.built) s.sides = sides;
+    }
+  }
+
+  /** The same for loose rocks, which moved for dt. */
+  breachRocks(dt) {
+    for (const s of this.bodies) if (s.built && !s.held) for (const p of this.rocks) {
+      if (p.dead) continue;
+      const was = AXES.map(k => p[k] - s[k] - (p['v' + k] - s['v' + k]) * dt);
+      if (Math.hypot(...was) < s.shell !== dist(p, s) < s.shell && covers(s, p)) { p.dead = true; this.on('pelt', { a: s, b: p }); }
+    }
   }
 
   remove(b) {
@@ -228,6 +278,7 @@ export class World {
       for (const b of shots) if (!b.gone) this.edge(b);
       left -= part;
     }
+    this.breachRocks(dt);
     if (this.tick % 12 === 0) this.live(dt * 12, show * 12);
     if (this.later.length) {
       const due = this.later.filter(l => l.t <= this.show);
@@ -281,6 +332,7 @@ export class World {
         if (s) { orbit(s, this.bodies, this.rocks); this.on('birth', s); this.found('birth', s); if (b.kids === 3) this.found('triplets', s); }
       }
       if (b.kind === 'babystar' && b.age > 28 && !b.held) this.grow(b);
+      if (b.built === 'engine' && !b.held) b.vx += (this.trueScale ? TRUE_ENGINE : ENGINE) * dt; // towards its mirror, see view.js
       if (b.group === 'moon') this.shadow(b, stars);
       if (b.fades && b.age > b.fades) this.remove(b);
       if (isCompact(b)) this.feed(b, dt);
@@ -293,7 +345,7 @@ export class World {
   /** Is this moon's shadow falling on its planet? */
   shadow(m, stars) {
     const p = parentOf(m, this.bodies), s = stars[0];
-    if (!s || !p || p.group !== 'planet' || p.held || m.held) return;
+    if (!s || !p?.sun || p.group !== 'planet' || p.held || m.held) return;
     const lx = p.x - s.x, ly = p.y - s.y, lz = p.z - s.z, L = Math.hypot(lx, ly, lz);
     const along = ((m.x - s.x) * lx + (m.y - s.y) * ly + (m.z - s.z) * lz) / L;
     const miss = Math.sqrt(Math.max(0, dist(m, s) ** 2 - along * along));
@@ -303,7 +355,7 @@ export class World {
   /** How much starlight lands here. Earth's amount is 1. Falls with distance squared, as in real life. */
   heatAt(b, stars = this.bodies.filter(s => s.warm)) {
     let s = 0;
-    for (const o of stars) if (o !== b) s += sq(o.warm / Math.max(dist(o, b), o.r));
+    for (const o of stars) if (o !== b && !shaded(o, b)) s += sq(o.warm / Math.max(dist(o, b), o.r));
     return s;
   }
 
@@ -371,6 +423,7 @@ export class World {
 
   // ---------------------------------------------------------------- meetings
   collide() {
+    this.breach();
     const list = this.bodies;
     for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
       const a = list[i], b = list[j];
@@ -591,6 +644,7 @@ export class World {
     for (const o of [...this.bodies]) {
       if (o === b || o.fixed || o.held) continue;
       const d = dist(o, b) || 1;
+      if (o.built && d < 200) this.unbuild(o);
       if (d < 24 && (o.group === 'planet' || o.group === 'moon' || o.group === 'rock')) { this.on('bonk', { a: o, b: o }); this.remove(o); continue; }
       if (d < 200 && o.m < 500) {
         const k = 90 / d;
@@ -611,7 +665,7 @@ export class World {
   /** A burp of hot gas. Planets with air in the way light up once it reaches them. */
   flare(b) {
     if (b.kind === 'magnetar') { this.on('radio', b); return this.found('flash', b); }
-    const near = this.bodies.filter(p => KINDS[p.kind].air && p.group === 'planet' && dist(p, b) < 160).sort((p, q) => dist(p, b) - dist(q, b));
+    const near = this.bodies.filter(p => KINDS[p.kind].air && p.group === 'planet' && dist(p, b) < 160 && !shaded(b, p)).sort((p, q) => dist(p, b) - dist(q, b));
     const target = near[0];
     const speed = 45;
     this.on('flare', { b, target, speed });
@@ -643,7 +697,16 @@ function pair(w, x, z, k1, k2, d) {
   return a;
 }
 
+/** Builds around the nearest star, dead or alive, or makes one. */
+const around = id => (w, x, z) => {
+  const here = { x, y: w.level || 0, z }, far = b => dist(b, here);
+  const s = w.bodies.filter(b => isStar(b) || b.group === 'dead').sort((a, b) => far(a) - far(b))[0] || at(w, KINDS[id].around, x, z);
+  if (s) w.build(s, id);
+  return s;
+};
+
 export const RECIPES = {
+  dyson: around('dyson'), ringworld: around('ringworld'), engine: around('engine'),
   twins: (w, x, z) => pair(w, x, z, 'yellow', pick(['reddwarf', 'orange']), 16),
   belt: (w, x, z) => beltAt(w, x, z, 0),
   icebelt: (w, x, z) => beltAt(w, x, z, 1),

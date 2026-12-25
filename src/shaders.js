@@ -1,6 +1,7 @@
 // Both picture styles live here. Cartoon: light is cut into flat steps, shapes get ink outlines.
 // Realistic (#ifdef REAL): smooth light, soft shadows, bumpy ground, air, no outlines.
 import * as THREE from 'three';
+import { MIRROR, WIDE } from './physics.js';
 
 export const MAX_LIGHTS = 4, MAX_SHADOWS = 24, MAX_HOLES = 4, MAX_WAVES = 4;
 const v4s = n => Array.from({ length: n }, () => new THREE.Vector4());
@@ -8,14 +9,17 @@ const v4s = n => Array.from({ length: n }, () => new THREE.Vector4());
 /** Uniforms shared by every material. view.js refreshes them once per frame. */
 export const G = {
   uTime: { value: 0 },
-  uL: { value: v4s(MAX_LIGHTS) }, // star position, brightness
+  uL: { value: v4s(MAX_LIGHTS) }, // star position, distance of what is built around it
   uLC: { value: Array.from({ length: MAX_LIGHTS }, () => new THREE.Color('#fff')) },
+  uLB: { value: Array(MAX_LIGHTS).fill(0) }, // what that is: 0 nothing, or 1 + its place in BUILT
   uLN: { value: 0 },
   uO: { value: v4s(MAX_SHADOWS) }, // shadow casters: position, radius
   uON: { value: 0 },
   uRes: { value: new THREE.Vector2(1, 1) },
   uInk: { value: 2.5 }, // outline width in pixels
 };
+
+export const BUILT = ['dyson', 'ringworld', 'engine'];
 
 const NOISE = /* glsl */`
 float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
@@ -27,8 +31,13 @@ float fine(vec3 p){ float a=.5, s=0.; for(int i=0;i<6;i++){ s+=a*noise(p); p=p*2
 vec3 blend(vec3 a, vec3 b, vec3 c, float n){ return mix(mix(a,b,smoothstep(.34,.5,n)),c,smoothstep(.5,.68,n)); }`;
 
 const LIGHT = /* glsl */`
-uniform vec4 uL[${MAX_LIGHTS}]; uniform vec3 uLC[${MAX_LIGHTS}]; uniform int uLN;
+uniform vec4 uL[${MAX_LIGHTS}]; uniform vec3 uLC[${MAX_LIGHTS}]; uniform int uLN; uniform float uLB[${MAX_LIGHTS}];
 uniform vec4 uO[${MAX_SHADOWS}]; uniform int uON;
+// Does starlight get past what is built around the star? L points to the star. The same as shaded() in physics.js.
+float past(float kind, float shell, vec3 L, float d){
+  if(kind<.5||d<shell*1.02) return 1.;
+  return kind<1.5?0.:kind<2.5?step(${WIDE},abs(L.y)):step(-L.x,${MIRROR});
+}
 // Returns the light step (dark, half, full). Other worlds in the way cast hard shadows: eclipses!
 float toon(vec3 P, vec3 N, bool flatSide, out vec3 tint, out vec3 dir){
   float best=0.; tint=vec3(1.); dir=vec3(.45,.7,.55);
@@ -42,7 +51,7 @@ float toon(vec3 P, vec3 N, bool flatSide, out vec3 tint, out vec3 dir){
       vec3 c=uO[j].xyz-P; float t=dot(c,L);
       if(t>.02*uO[j].w && t<d && length(c-L*t)<uO[j].w){ l=0.; break; }
     }
-    l*=uL[i].w;
+    l*=past(uLB[i],uL[i].w,L,d);
     if(l>best){ best=l; tint=uLC[i]; dir=L; }
   }
   return best>.38?1.:best>.06?.66:.3;
@@ -59,7 +68,7 @@ vec3 sun(vec3 P, vec3 N, bool flatSide, out vec3 dir){
       vec3 c=uO[j].xyz-P; float t=dot(c,L);
       if(t>.02*uO[j].w && t<d) l*=smoothstep(.86,1.1,length(c-L*t)/uO[j].w);
     }
-    l*=uL[i].w; sum+=l*mix(vec3(1.),uLC[i]*uLC[i],.4);
+    l*=past(uLB[i],uL[i].w,L,d); sum+=l*mix(vec3(1.),uLC[i]*uLC[i],.4);
     if(l>best){ best=l; dir=L; }
   }
   return sum;
@@ -228,6 +237,18 @@ void main(){
 }
 #endif`, { uC: cols(skin.c), uType: u(TYPES[skin.t] ?? 0), uSeed: u(seed), uHeat: u(skin.heat || 0), uN: u(skin.n || 6), uCaps: u(skin.caps || 0),
   uSpot: u(skin.spot || 0), uLife: u(0), uAurora: u(0) });
+
+/** Metal that people made: one colour outside, another inside. */
+export const metalMat = (out, inside = out) => mat(BODY_VERT, /* glsl */`
+precision highp float; uniform vec3 uOut,uIn; varying vec3 vP,vN,vW; ${LIGHT}
+void main(){
+  vec3 N=normalize(vN)*(gl_FrontFacing?1.:-1.), c=gl_FrontFacing?uOut:uIn, tint, L;
+  #ifdef REAL
+    vec3 light=sun(vW,N,false,L), V=normalize(cameraPosition-vW);
+    gl_FragColor=vec4(film(pow(c,vec3(2.2))*(light*1.4+.05)+light*pow(max(dot(reflect(-L,N),V),0.),30.)*.6),1.); return;
+  #endif
+  gl_FragColor=vec4(lit(c,toon(vW,N,false,tint,L),tint),1.);
+}`, { uOut: u(new THREE.Color(out)), uIn: u(new THREE.Color(inside)) }, { side: THREE.DoubleSide });
 
 export const starMat = (skin, seed = 0, dim = 0) => mat(BODY_VERT, /* glsl */`
 precision highp float;

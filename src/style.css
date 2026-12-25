@@ -177,6 +177,9 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
   #tabs { gap: 4px; }
   #tabs button { padding: 8px 8px 6px; font-size: 17px; }
 }
+@media (min-width: 601px) and (max-width: 860px) { /* or the time slider falls off an upright tablet */
+  #tabs button { padding-inline: 4px; font-size: 15px; }
+}
 @media (max-width: 900px), (max-height: 700px) {
   #items { min-height: 130px; }
   #launch { flex-basis: 230px; padding-top: 8px; }

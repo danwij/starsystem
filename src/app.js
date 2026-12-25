@@ -129,19 +129,19 @@ window.speechSynthesis?.addEventListener('voiceschanged', showSpeak); showSpeak(
 function showCard(id, b, go) {
   const k = info(id);
   card = { id, b }; follow = go && b && b.group !== 'sky' ? b : null;
-  setPic($('card-pic'), id);
+  setPic($('card-pic'), b?.built || id);
   const el = $('card-name'), name = b?.name || k.name;
   el.readOnly = !b; if (el.value.trim() !== name) el.value = name; // not under the fingers of someone typing
   showKind();
-  $('card-fact').textContent = (b?.kind === id && b.fact) || (b?.former ? k.former : k.fact);
+  $('card-fact').textContent = KINDS[b?.built]?.fact || (b?.kind === id && b.fact) || (b?.former ? k.former : k.fact);
   showTemp();
   $('grow').hidden = !b || !world.canGrow(b);
   $('flare').hidden = !(b?.group === 'star' || b?.kind === 'magnetar'); $('flare').textContent = b?.kind === 'magnetar' ? 'Tickle it!' : 'Burp fire!';
-  $('explode').hidden = !b || !world.canExplode(b); $('remove').hidden = !b;
+  $('explode').hidden = !b || !world.canExplode(b); $('remove').hidden = !b; $('remove').textContent = b?.built ? 'Take it apart' : 'Take away';
   $('card').hidden = false; $('card').scrollTop = 0;
 }
 const kindName = () => { const { name } = info(card.id); return card.b?.former ? `Former ${name}` : name; };
-function showKind() { const { b } = card, el = $('card-kind'); el.textContent = b && b.name !== kindName() ? kindName() : ''; el.hidden = !el.textContent; }
+function showKind() { const { b } = card, el = $('card-kind'); el.textContent = KINDS[b?.built]?.name || (b && b.name !== kindName() ? kindName() : ''); el.hidden = !el.textContent; }
 const degrees = new Intl.NumberFormat('en', { style: 'unit', unit: 'celsius', maximumFractionDigits: 0, signDisplay: 'negative' });
 /** Called for every picture, as worlds warm up and cool down while you watch. */
 function showTemp() {
@@ -165,7 +165,7 @@ $('card-name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('grow').onclick = () => { const { b } = card; play('tap'); world.grow(b); $('grow').hidden = !world.canGrow(b); $('explode').hidden = !world.canExplode(b); };
 $('flare').onclick = () => world.flare(card.b);
 $('explode').onclick = () => { world.boom(card.b); $('grow').hidden = $('explode').hidden = true; };
-$('remove').onclick = () => { const { b } = card; closeCard(); onEvent('burst', b); world.remove(b); if (b.pair) { const o = world.bodies.find(x => x.id === b.pair); if (o) world.remove(o); } };
+$('remove').onclick = () => { const { b } = card; if (b.built) { play('small'); return world.unbuild(b); } closeCard(); onEvent('burst', b); world.remove(b); if (b.pair) { const o = world.bodies.find(x => x.id === b.pair); if (o) world.remove(o); } };
 $('speak').onclick = () => {
   speechSynthesis.cancel();
   const s = new SpeechSynthesisUtterance(`${$('card-name').value}. ${$('card-fact').textContent} ${$('card-temp').textContent}`);
@@ -204,7 +204,7 @@ function tip(text, ms) { clearTimeout(tipTimer); $('tip').textContent = text || 
 function arm(id) {
   armed = id; aim = null; $('aim').hidden = true; showPush(); document.body.classList.toggle('armed', !!id);
   for (const b of $('items').children) b.setAttribute('aria-pressed', b.dataset.id === id);
-  tip(id && (SHOTS[id] ? 'Press where it starts, then drag to aim!' : 'Now tap in space!'));
+  tip(id && (SHOTS[id] ? 'Press where it starts, then drag to aim!' : KINDS[id].around ? 'Now tap a star!' : 'Now tap in space!'));
 }
 function showTab(tab) {
   arm(null);
@@ -220,14 +220,16 @@ function showTab(tab) {
 $('tabs').append(...TABS.map(([id, name]) => { const b = document.createElement('button'); b.dataset.tab = id; b.textContent = name; b.onclick = () => { play('tap'); showTab(id); }; return b; }));
 showTab('stars');
 
+/** The star under the pointer, if `id` is something to build around one. */
+const starAt = (id, x, y) => (KINDS[id]?.around ? view.pick(x, y, world.bodies.filter(b => b.group === 'star' || b.group === 'dead')) : null);
 function placeAt(id, x, y) {
   if (SHOTS[id]) return fire(id, spot(x, y), view.ctl.target); // no aim: off to the middle of the view
   let b;
   if (KINDS[id].group === 'sky') { const p = view.far(x, y), r = KINDS[id].r * view.skyScale; b = world.add(id, p.x, p.z, { y: p.y, r, size: r }); }
-  else { const p = view.floor(x, y); b = world.place(id, p.x, p.z, p.y); }
+  else { const p = starAt(id, x, y) || view.floor(x, y); b = world.place(id, p.x, p.z, p.y); }
   if (!b) return;
   if (!armed) tip();
-  play('drop'); sticker(id); showCard(id, KINDS[id].recipe ? null : b, false);
+  play('drop'); sticker(id); showCard(b.built ? b.kind : id, KINDS[id].recipe && !b.built ? null : b, false);
 }
 
 let carry = null; // something on its way from the tray
@@ -244,6 +246,7 @@ addEventListener('pointermove', e => {
   if (Math.hypot(e.clientX - carry.x, e.clientY - carry.y) > 10) carry.moved = true;
   if (!carry.moved) return;
   const g = $('ghost'); g.hidden = false; setPic(g, carry.id); g.style.left = e.clientX + 'px'; g.style.top = e.clientY + 'px';
+  if (KINDS[carry.id]?.around) { const s = starAt(carry.id, e.clientX, e.clientY); tip(s ? `Let go to build it around ${s.name}!` : 'Drag it onto a star!'); }
 });
 addEventListener('pointerup', e => {
   if (!carry) return;
@@ -490,7 +493,7 @@ function drawLabels() {
   let n = 0;
   const taken = [], first = { star: 0, hole: 0, dead: 0, planet: 1, moon: 2, rock: 3 };
   if (names && !document.body.classList.contains('in-menu')) for (const b of [...world.bodies].sort((p, q) => first[p.group] - first[q.group])) {
-    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && !b.shot && !b.named) continue;
+    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && b.kind !== 'city' && !b.shot && !b.named) continue;
     const s = view.screen(b); if (!s.on) continue;
     const d = Math.hypot(b.x - view.cam.position.x, b.y - view.cam.position.y, b.z - view.cam.position.z);
     if (b.group === 'moon' && d > (world.trueScale ? 5 : 60)) continue;

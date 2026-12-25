@@ -23,6 +23,7 @@ When it starts, the game asks GitHub whether there is a newer version. The Windo
 - **Our Solar System**, **Surprise Me!** (random system) or **Empty Space**
 - Drag a picture into space, or tap it and then tap in space
 - **Shoot!** tab: pick anything from a grain of sand to a second Sun, set how fast it goes (up to 99.99999% of light speed), press where it starts and drag to aim. Time waits while you aim, and the arrow turns green over something you can hit. Let go on something to hit it: the game works out where it will be and how gravity bends the way there. Press on a planet to shoot from there
+- **Mega** tab: things nobody has built yet. Drop a Dyson Sphere, a Ringworld or a Star Engine on a star to build it around that one (anywhere else, the nearest star gets it, or a new one). Worlds behind it get no light and freeze, small rocks break on it, and a world that flies into it tears it apart. A Space City circles whatever is near. *Take it apart* on the card of the star undoes it; it also falls to pieces when its star grows older or explodes
 - Crashes go much like real ones: most worlds melt together, only a very fast hit breaks them, and a fast hit on the side lets both go on. Small rocks always break
 - Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
@@ -63,6 +64,7 @@ Squeezed so it fits a screen and a child's patience (the *Fun* scale, see below 
 - Temperatures use the real distance that belongs to a squeezed one (`realLight` in `src/real.js`), and worlds warm up or cool down in about a minute instead of thousands of years or more.
 - Star ages, mass theft and inspirals take seconds instead of millions of years.
 - Wormholes are pure theory, and the game says so.
+- A Dyson Sphere fits closely around its star, so all planets are outside it, and a Ringworld is much wider than in the stories. A Star Engine moves its star in minutes instead of millions of years.
 
 With the *Realistic* scale (Settings, for new games; a saved game keeps its own) sizes, distances, masses and the brightness of stars are the real ones, for our solar system and for everything you put down. From afar every world is drawn as a dot; visit one to see it. What stays squeezed there:
 

@@ -17,6 +17,16 @@ export function pull(b, d) {
 
 export const dist = (a, b) => Math.sqrt((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2);
 
+/** What can be built around a star: a ring this wide (half of it) and a mirror this big (cosine of the angle to its edge), for a star at distance 1. */
+export const WIDE = 0.055, MIRROR = Math.cos(0.7);
+/** Is what is built around star s between it and p, or would it be if p were farther out? */
+export function covers(s, p) {
+  const d = dist(s, p);
+  return s.built === 'dyson' || (s.built === 'ringworld' && Math.abs(p.y - s.y) < WIDE * d) || (s.built === 'engine' && p.x - s.x > MIRROR * d);
+}
+/** Does it keep the light of s away from p? */
+export const shaded = (s, p) => Boolean(s.built) && dist(s, p) > s.shell && covers(s, p);
+
 export const isCompact = b => b.group === 'dead' || b.group === 'hole';
 
 /** Advance bodies (fully interacting) and rocks (massless, only pulled) by dt. Calls land(rock, body) when a rock hits something. */

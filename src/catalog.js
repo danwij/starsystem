@@ -8,10 +8,11 @@
 //   temps temperatures in kelvin: [when put down, what sunlight like Earth's makes of it (air and colour count), without any star]
 //   former  what to say about it when it is too cold for lava or too warm for ice
 //   next  what "Grow older" turns it into
+//   around  it is built around a star (see World.build); if there is none yet, this kind is made
 
 export const TABS = [
   ['stars', 'Stars'], ['weird', 'Weird'], ['planets', 'Planets'],
-  ['rocks', 'Rocks'], ['clouds', 'Clouds'], ['boom', 'Boom!'], ['shoot', 'Shoot!'],
+  ['rocks', 'Rocks'], ['clouds', 'Clouds'], ['mega', 'Mega'], ['boom', 'Boom!'], ['shoot', 'Shoot!'],
 ];
 
 const star = (tab, name, m, r, warm, c, fact, more) => ({ tab, name, group: 'star', m, r, warm, skin: { t: 'star', c }, fact, ...more });
@@ -115,6 +116,16 @@ export const KINDS = {
   cluster: { tab: 'clouds', name: 'Star Cluster', group: 'sky', m: 0, r: 70, skin: { t: 'cluster', c: ['#ffb765', '#ffe6a8', '#cfe6ff'] },
     fact: 'A ball of hundreds of thousands of very old stars, all held together by gravity.' },
 
+  // ---------- giant things that nobody has built yet, but people have really thought about ----------
+  dyson: { tab: 'mega', name: 'Dyson Sphere', recipe: 1, around: 'yellow',
+    fact: 'Millions of solar panels all around a star, to catch nearly all of its light. The planets outside get dark and very cold! Astronomers have searched for these, but found none so far.' },
+  ringworld: { tab: 'mega', name: 'Ringworld', recipe: 1, around: 'yellow',
+    fact: 'A ring around a whole star, with land and seas on the inside. It has room for millions of Earths! It spins, and that keeps your feet on the ground. So far it only exists in stories.' },
+  engine: { tab: 'mega', name: 'Star Engine', recipe: 1, around: 'yellow',
+    fact: 'A giant mirror that lets a star push itself along with its own light! Slowly it flies away, and its planets come too. It is only an idea so far.' },
+  city: { tab: 'mega', name: 'Space City', group: 'rock', m: 0, r: 0.8, skin: { t: 'city', c: ['#5f7186', '#a9bac9', '#ffd977'], tilt: 0.5 },
+    fact: 'A spinning tube with houses, parks and lakes on the inside. The spin feels just like gravity! Scientists made plans for cities like this in the 1970s.' },
+
   // ---------- little shows ----------
   b_supernova: { tab: 'boom', name: 'Supernova', recipe: 1, icon: ['supergiant'], c: '#ff8a3d',
     fact: 'A giant star runs out of fuel, falls in on itself and explodes!' },
@@ -176,7 +187,7 @@ export const SECRETS = {
   crater: { name: 'Bonk!', c: '#ffb35c', icon: ['asteroid', 'living'], fact: 'A space rock hit a planet! A very big one ended the time of the dinosaurs.', hint: 'Drop an asteroid on a planet' },
   aurora: { name: 'Sky Lights!', c: '#6ff0a8', icon: ['yellow', 'living'], fact: 'Auroras! Wind from the star makes the air glow near the poles.', hint: 'Set off a solar storm near a planet with air' },
   tails: { name: 'Comet Tails!', c: '#a8e8ff', icon: ['comet'], fact: 'The comet got warm. One tail is dust and the other is blue glowing gas.', hint: 'Watch a comet fly close to a star' },
-  snowball: { name: 'Snowball World!', c: '#d8f3ff', icon: ['living', 'ice'], fact: 'Too far from its star, the oceans froze. Long ago Earth may have been a snowball too!', hint: 'Move a living world far from its star' },
+  snowball: { name: 'Snowball World!', c: '#d8f3ff', icon: ['living', 'ice'], fact: 'Without enough starlight, the oceans froze. Long ago Earth may have been a snowball too!', hint: 'Move a living world far from its star' },
   melt: { name: 'Meltdown!', c: '#ff6a2a', icon: ['living', 'lava'], fact: 'Too close to the star! The ground melted into lava.', hint: 'Move a rocky planet very close to a star' },
   hotgiant: { name: 'Hot Jupiter!', c: '#ff8f6b', icon: ['gas', 'yellow'], fact: 'The star blows this giant’s air away like a comet tail. The first planets found around stars like the Sun were hot giants!', hint: 'Put a gas giant very close to a star' },
   life: { name: 'Just Right!', c: '#7bdc6a', icon: ['living'], fact: 'This world is in the comfy zone. Water can stay wet, so maybe something could live here!', hint: 'Keep a living world in the green zone' },

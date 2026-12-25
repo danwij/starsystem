@@ -188,3 +188,56 @@ test('a saved game comes back and goes on exactly as it would have', () => {
   for (let i = 0; i < 240; i++) { w.update(DT); back.update(DT); }
   assert.deepEqual(back.bodies.map(b => [b.name, b.x, b.z, b.temp]), w.bodies.map(b => [b.name, b.x, b.z, b.temp]));
 });
+
+test('a Dyson Sphere freezes the planets outside, until it is taken apart', () => {
+  const { w, extra: b } = run(x => { const s = x.place('yellow', 0, 0), p = x.place('living', 36, 0); assert.equal(x.place('dyson', 30, 5), s); return p; }, 40);
+  assert.equal(w.bodies.length, 2, 'it goes around the star that is there');
+  assert.ok(b.sun === 0 && b.temp < 60, `${b.temp}`);
+  w.unbuild(w.bodies[0]);
+  assert.ok(!w.bodies[0].built && w.rocks.length);
+  for (let i = 0; i < 40 / DT; i++) w.update(DT);
+  assert.ok(b.sun > 0.5 && b.temp > 273, `${b.temp}`);
+});
+
+test('a Star Engine moves its star, and all planets come along', () => {
+  const { w } = run(x => { solar(x); x.place('engine', 0, 0); }, 120), sun = w.bodies[0];
+  assert.ok(sun.x > 10, `${sun.x}`);
+  for (const b of w.bodies) if (b.group === 'planet') assert.ok(Math.hypot(b.x - sun.x, b.z - sun.z) < 300, b.name);
+  for (const n of ['Mercury', 'Earth', 'Neptune', 'Pluto']) assert.ok(w.bodies.some(b => b.name === n), n);
+});
+
+test('what is built around a star is saved, and breaks when the star changes', () => {
+  const w = new World(), s = w.place('ringworld', 0, 0), back = new World();
+  assert.ok(s.kind === 'yellow' && s.shell > 36 && s.shell < 46);
+  back.load(JSON.parse(JSON.stringify(w.save())));
+  assert.equal(back.bodies[0].built, 'ringworld');
+  back.grow(back.bodies[0]);
+  assert.ok(!back.bodies[0].built && back.rocks.length);
+});
+
+test('a Ringworld and a Star Engine only shade what is behind them', () => {
+  const w = new World(), s = w.place('ringworld', 0, 0), at = (x, y) => w.heatAt(w.add('rocky', x, 0, { y }));
+  assert.ok(at(30, 0) > 0 && at(60, 0) === 0 && at(60, 30) > 0);
+  w.build(s, 'engine');
+  assert.ok(at(60, 0) === 0 && at(-60, 0) > 0);
+});
+
+test('rocks break on a Dyson Sphere, a planet breaks it, and dropping one on a star picks that star', () => {
+  const into = kind => run(w => { const s = w.place('dyson', 0, 0); return [s, w.add(kind, 14, 0, { vx: -20 })]; }, 0.3).extra;
+  const [s1, rock] = into('asteroid'), [s2, world] = into('living');
+  assert.ok(s1.built && rock.gone);
+  assert.ok(!s2.built && !world.gone && world.hot);
+  const w = new World(), near = w.add('yellow', 0, 0), high = w.add('orange', 5, 0, { y: 60 });
+  assert.equal(w.place('dyson', 5, 0, 60), high); assert.ok(!near.built);
+  const hits = []; w.on = (t, d) => { if (t === 'hit') hits.push(d.target); };
+  const from = { x: 60, y: 60, z: 0 }, plan = w.aim('ball', from, high, 1e-2);
+  assert.ok(plan.hit); w.shoot('ball', from, plan.dir, 1e-2);
+  for (let i = 0; i < 3 / DT; i++) w.update(DT);
+  assert.deepEqual(hits, [high]);
+});
+
+test('a Ringworld fits between the planets of our solar system', () => {
+  const { w } = run(x => { solar(x); x.place('ringworld', 0, 0); }, 150);
+  assert.equal(w.bodies[0].built, 'ringworld');
+  assert.ok(w.bodies.some(b => b.name === 'Earth' && b.sun > 0.8) && w.bodies.some(b => b.name === 'Mars' && b.temp < 100));
+});

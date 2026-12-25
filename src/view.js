@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { KINDS, SHOTS } from './catalog.js';
-import { parentOf, hostOf, pull, dist } from './physics.js';
+import { MIRROR, WIDE, parentOf, hostOf, pull, dist } from './physics.js';
 import { EDGE, TRUE_EDGE } from './world.js';
 import { wheelBoost } from './settings.js';
 import * as S from './shaders.js';
@@ -61,6 +61,36 @@ function cloudPuffs(skin, group) {
   puffs.flush(n); puffs.renderOrder = 3; group.add(puffs);
 }
 
+/** Solar panels all around, with gaps to look through. */
+function panelGeo() {
+  const g = new THREE.IcosahedronGeometry(1, 5), p = g.attributes.position, v = [0, 1, 2].map(() => new THREE.Vector3()), mid = new THREE.Vector3();
+  for (let i = 0; i < p.count; i += 3) {
+    v.forEach((c, k) => c.fromBufferAttribute(p, i + k)); mid.copy(v[0]).add(v[1]).add(v[2]).divideScalar(3);
+    const size = Math.sin(i * 12.9898) > 0.6 ? 0 : 0.86;
+    v.forEach((c, k) => { c.lerpVectors(mid, c, size); p.setXYZ(i + k, c.x, c.y, c.z); });
+  }
+  return g;
+}
+
+/** What is built around a star, `shell` = 1 away from its middle. */
+function megaLook(id) {
+  const g = new THREE.Group();
+  if (id === 'dyson') g.add(mesh(panelGeo(), S.metalMat('#7488a6', '#ffcf66')));
+  if (id === 'ringworld') {
+    const land = new THREE.CylinderGeometry(1, 1, WIDE * 2, 160, 1, true), n = land.attributes.normal;
+    for (let i = 0; i < n.count; i++) n.setXYZ(i, -n.getX(i), 0, -n.getZ(i)); // the ground faces the star
+    const ground = mesh(land, S.worldMat(KINDS.living.skin, 3)); ground.material.side = THREE.BackSide;
+    const hull = S.metalMat('#8d9db3'); hull.side = THREE.FrontSide;
+    g.add(ground, mesh(new THREE.CylinderGeometry(1.003, 1.003, WIDE * 2, 160, 1, true), hull));
+    for (const y of [-WIDE, WIDE]) { const wall = mesh(new THREE.TorusGeometry(1, 0.008, 6, 160).rotateX(Math.PI / 2), S.metalMat('#d5deea')); wall.position.y = y; g.add(wall); }
+  }
+  if (id === 'engine') { // light bounces off the mirror and leaves on the other side, so the star is pushed towards the mirror: +x
+    g.add(mesh(new THREE.SphereGeometry(1, 40, 14, 0, 2 * Math.PI, 0, Math.acos(MIRROR)).rotateZ(-Math.PI / 2), S.metalMat('#7c8da6', '#fff3c4')));
+    const beam = mesh(cone, S.beamMat('#ffe08a'), 1, 4); beam.rotation.z = Math.PI / 2; beam.scale.set(0.7, 3, 0.7); g.add(beam);
+  }
+  return g;
+}
+
 /** Builds the picture of one kind of body with radius 1. `look.tick` animates it. */
 export function makeLook(b) {
   const k = KINDS[b.kind], skin = b.skin || k.skin, look = new THREE.Group(), parts = {};
@@ -110,6 +140,17 @@ export function makeLook(b) {
       for (let i = 0; i < 220; i++) { const r = Math.random() ** 1.8, a = rand(0, 6.283), h = rand(-1, 1), f = Math.sqrt(1 - h * h); p.put(i, Math.cos(a) * f * r, h * r, Math.sin(a) * f * r, rand(0.014, 0.034), c[i % 3], 1); }
       p.flush(220); look.add(p); break;
     }
+    case 'city': { // O'Neill's plan: a tube with long windows, and mirrors that throw sunlight in
+      const hull = new THREE.CapsuleGeometry(0.3, 1.3, 6, 24);
+      spin.add(mesh(hull, S.metalMat(skin.c[1]))); ink(hull);
+      const dock = mesh(new THREE.TorusGeometry(0.42, 0.06, 8, 32), S.metalMat(skin.c[0])); dock.rotation.x = Math.PI / 2; dock.position.y = 0.72; spin.add(dock);
+      for (let i = 0; i < 3; i++) {
+        const side = new THREE.Group(), glass = mesh(new THREE.BoxGeometry(0.2, 1.1, 0.04), new THREE.MeshBasicMaterial({ color: skin.c[2] })), mirror = mesh(new THREE.BoxGeometry(0.3, 1.2, 0.02).translate(0, 0.6, 0), S.metalMat('#dfeaf5'));
+        glass.position.z = 0.29; mirror.position.set(0, -0.6, 0.32); mirror.rotation.x = 0.5;
+        side.rotation.y = i * Math.PI * 2 / 3; side.add(glass, mirror); spin.add(side);
+      }
+      break;
+    }
     default: {
       const geo = skin.t === 'lump' ? (S.real ? roundLump : lump) : skin.t === 'cigar' ? (S.real ? roundCigar : cigar) : ball;
       spin.add(parts.world = mesh(geo, S.worldMat(skin, b.seed))); ink(geo);
@@ -117,7 +158,9 @@ export function makeLook(b) {
       if (k.comet) look.add(parts.coma = mesh(quad, S.haloMat('#8fdcf5', 0.2, 1), 3.4, 2));
     }
   }
+  if (b.built) { look.add(parts.built = megaLook(b.built)); parts.built.scale.setScalar(2); }
   look.userData = { parts, tick(dt, t, w) {
+    if (parts.built && b.built !== 'engine') parts.built.rotation.y += dt * 0.06;
     const speed = b.spin ?? (k.group === 'star' ? 0.12 : k.group === 'dead' ? 2.4 : k.group === 'cloud' ? 0.02 : 0.5);
     if (b.kind === 'visitor') spin.rotation.z += dt * 1.4;
     if (k.locked && G.uLN.value) spin.rotation.y = 0; else spin.rotation.y += dt * speed;
@@ -198,7 +241,7 @@ export class View {
   warmUp() {
     const all = this.warmScene = new THREE.Scene();
     S.setReal(true);
-    for (const [id, k] of Object.entries(KINDS)) if (!k.recipe) all.add(makeLook({ kind: id, seed: 0 }));
+    for (const [id, k] of Object.entries(KINDS)) if (!k.recipe || k.around) all.add(makeLook({ kind: k.around || id, built: k.around && id, seed: 0 }));
     all.add(mesh(ball, S.skyMat()), mesh(quad, S.shockMat('#fff')), mesh(quad, S.orbitMat()), mesh(quad, S.zoneMat()), new THREE.InstancedMesh(lump, S.worldMat({ t: 'lump', c: ['#fff'] }), 1));
     S.setReal(false);
     return this.r.compileAsync(all, this.cam);
@@ -242,12 +285,13 @@ export class View {
     const out = {}, size = 176, scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
     this.r.setPixelRatio(1); this.r.setSize(size, size, false); G.uRes.value.set(size, size); G.uInk.value = 4;
     cam.position.set(0, 1.9, 7.2); cam.lookAt(0, 0, 0);
-    G.uLN.value = 1; G.uL.value[0].set(-30, 28, 34, 1); G.uON.value = 0;
-    const wide = { ringed: 0.62, babystar: 0.42, blackhole: 0.38, quasar: 0.36, pulsar: 0.5, magnetar: 0.42, whitedwarf: 0.6, neutron: 0.5, asteroid: 1.1, comet: 0.62, visitor: 0.72, cluster: 1.5, galaxy: 1.6, crash: 1.5, moon: 0.95, dwarf: 1, wormhole: 1.3, supergiant: 1.35, redgiant: 1.25, reddwarf: 0.85 };
+    G.uLN.value = 1; G.uL.value[0].set(-30, 28, 34, 0); G.uLB.value.fill(0); G.uON.value = 0;
+    const wide = { ringed: 0.62, babystar: 0.42, blackhole: 0.38, quasar: 0.36, pulsar: 0.5, magnetar: 0.42, whitedwarf: 0.6, neutron: 0.5, asteroid: 1.1, comet: 0.62, visitor: 0.72, cluster: 1.5, galaxy: 1.6, crash: 1.5, moon: 0.95, dwarf: 1, wormhole: 1.3, dyson: 0.6, ringworld: 0.62, engine: 0.5, city: 1.6, supergiant: 1.35, redgiant: 1.25, reddwarf: 0.85 };
     for (const [id, k] of Object.entries({ ...KINDS, ...SHOTS })) {
-      if (k.recipe) continue;
-      const g = makeLook({ kind: k.kind || id, skin: k.skin, seed: 7.3, sun: 1, heat: k.skin?.heat });
+      if (k.recipe && !k.around) continue;
+      const g = makeLook({ kind: k.around || k.kind || id, built: k.around && id, skin: k.skin, seed: 7.3, sun: 1, heat: k.skin?.heat });
       g.scale.setScalar(wide[id] || wide[k.kind] * (k.r ? 0.25 + k.r * 2 : 1) || (k.group === 'cloud' ? 1.45 : 1.1)); g.userData.tick(1.2, 1, null); scene.add(g);
+      if (id === 'engine') g.rotation.y = 0.7; // from the side its mirror is only a line
       this.r.setClearColor(0, 0); this.r.render(scene, cam);
       const c = document.createElement('canvas'); c.width = c.height = size;
       c.getContext('2d').drawImage(this.r.domElement, 0, 0); // same tick, so the picture is still there
@@ -422,15 +466,17 @@ export class View {
     for (const b of w.bodies) {
       let l = this.looks.get(b.id);
       const was = l ? l.position.clone() : b;
-      if (l && l.kind !== b.kind + !!b.ring) { this.scene.remove(l); dispose(l); l = null; }
-      if (!l) { l = makeLook(b); l.kind = b.kind + !!b.ring; this.looks.set(b.id, l); this.scene.add(l); }
+      const kind = b.kind + !!b.ring + (b.built || '');
+      if (l && l.kind !== kind) { this.scene.remove(l); dispose(l); l = null; }
+      if (!l) { l = makeLook(b); l.kind = kind; this.looks.set(b.id, l); this.scene.add(l); }
       l.position.set(b.x, b.y, b.z); l.moved = l.position.clone().sub(was);
       const far = l.position.distanceTo(cam.position);
       const least = (this.trueScale ? TRUE_LEAST : LEAST)[b.group] || 0;
       let s = Math.max(b.size, far * least);
       if (KINDS[b.kind].pulse) s *= 1 + 0.12 * Math.sin(w.t * 2.2);
       if (b.wobble > 0) { s *= 1 + 0.1 * Math.sin(t * 40) * b.wobble; if (!b.dying) b.wobble -= real; }
-      l.scale.setScalar(s); b.seen = s;
+      l.scale.setScalar(s); b.seen = Math.max(s, b.shell < s * 3 ? b.shell : 0); // names and taps go with what surrounds a star closely
+      l.userData.parts.built?.scale.setScalar(b.shell / s); // its own size, however big the star looks
       l.userData.tick(dt * pace, t, w);
       if (b.group === 'cloud' && b.fades) l.scale.multiplyScalar(1 + b.age / b.fades);
       if (b.group === 'cloud' && b.fades) l.traverse(m => { if (m.isMesh) m.material.uniforms.uAlpha.value = 0.5 * Math.min(1, (b.fades - b.age) / 20); });
@@ -468,7 +514,7 @@ export class View {
     // Graphics cards count in few digits. In the realistic scale everything is drawn as seen from the middle of the view, so small worlds far out do not shake.
     const o = this.trueScale ? this.origin.copy(this.ctl.target) : this.origin.set(0, 0, 0);
     this.scene.position.copy(o).negate();
-    stars.forEach((s, i) => G.uL.value[i].set(s.x - o.x, s.y - o.y, s.z - o.z, 1));
+    stars.forEach((s, i) => { G.uL.value[i].set(s.x - o.x, s.y - o.y, s.z - o.z, s.shell || 0); G.uLB.value[i] = S.BUILT.indexOf(s.built) + 1; });
     solid.forEach((b, i) => G.uO.value[i].set(b.x - o.x, b.y - o.y, b.z - o.z, b.size));
     if (this.trueScale) this.setDepth(Math.min(0.5, cam.position.distanceTo(o) * 0.15), 60000);
     this.moveParticles(dt);
@@ -502,7 +548,7 @@ export class View {
   zoom(f) { const d = this.zoomTo || this.cam.position.distanceTo(this.ctl.target); this.zoomTo = THREE.MathUtils.clamp(d * f, ...(this.trueScale ? [this.ctl.minDistance * 1.2, FARTHEST] : [6, 500])); }
   /** How close to get to b when visiting it. */
   closeUp(b) {
-    const d = b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8);
+    const d = Math.max(b.r * (b.group === 'cloud' ? 4 : b.group === 'hole' ? 12 : 8), (b.shell || 0) * 3);
     return this.trueScale ? Math.min(FARTHEST, Math.max(CLOSEST * 1.2, d)) : Math.min(300, Math.max(9, d));
   }
   lookAtAll(w) {
@@ -562,7 +608,7 @@ export class View {
   }
 
   drawZones(w) {
-    const stars = this.showZone ? w.bodies.filter(b => b.warm && b.group === 'star') : [];
+    const stars = this.showZone ? w.bodies.filter(b => b.warm && b.group === 'star' && b.built !== 'dyson') : [];
     stars.forEach((s, i) => {
       const z = this.zones[i] ||= (() => { const m = mesh(new THREE.RingGeometry(0.9, 1.4, 128, 1), S.zoneMat(), 1, 0); m.rotation.x = -Math.PI / 2; this.scene.add(m); return m; })();
       z.visible = true; z.position.set(s.x, s.y - 0.1, s.z); z.scale.setScalar(s.warm);

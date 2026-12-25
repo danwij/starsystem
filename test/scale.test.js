@@ -78,3 +78,12 @@ test('a saved game keeps its scale, and one from before there was a choice is a 
   const { trueScale, ...old } = new World().save(); again.load(old);
   assert.equal(again.trueScale, false);
 });
+
+test('realistic scale: a Dyson Sphere keeps Earth warm inside and leaves Mars in the dark, and a Star Engine loses no planet', () => {
+  const w = real(solar); w.place('dyson', 0, 0); run(w, 2);
+  assert.ok(get(w, 'Earth').sun > 0.9 && get(w, 'Mars').sun === 0);
+  const e = real(solar); e.place('engine', 0, 0); run(e, 60); sane(e);
+  const sun = get(e, 'The Sun');
+  assert.ok(sun.x > 0.1);
+  for (const n of PLANETS) assert.ok(get(e, n) && parentOf(get(e, n), e.bodies) === sun, n);
+});

@@ -23,6 +23,7 @@ const REAL = {
   whitedwarf: [1.2e30, 7e3], neutron: [2.8e30, 12], pulsar: [2.8e30, 12], magnetar: [2.8e30, 12],
   rocky: [3.3e23, 2440], living: [6e24, 6371], desert: [6.4e23, 3390], cloudy: [4.9e24, 6052], lava: [3e24, 5000], ice: [5e22, 1560], eyeball: [7e24, 6600],
   gas: [1.9e27, 7e4], ringed: [5.7e26, 5.8e4], icegiant: [1e26, 2.46e4], dwarf: [1.3e22, 1188], moon: [7.3e22, 1737], rogue: [3e26, 4e4],
+  city: [5e12, 16], // O'Neill's biggest design is 32 km long; its mass is a guess
   comet: [2e14, 5.5], asteroid: [1e15, 5], visitor: [4e9, 0.1],
 };
 export const massOf = b => (SHOTS[b.shot]?.real || REAL[b.kind])?.[0] ?? Infinity;
