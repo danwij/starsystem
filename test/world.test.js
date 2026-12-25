@@ -118,6 +118,16 @@ test('an ice world near a star thaws, gets a new name, and gets the old one back
   assert.ok(own.former && own.name === 'Bloop');
 });
 
+test('a name the player gave stays, whatever happens to the thing', () => {
+  const lava = run(w => Object.assign(w.place('lava', 0, 0), { name: 'My Lava World', named: true }), 90).extra;
+  assert.ok(lava.former && lava.name === 'My Lava World');
+  const w = new World(), b = Object.assign(w.add('yellow', 0, 0), { name: 'Bob', named: true }), back = new World();
+  back.load(JSON.parse(JSON.stringify(w.save())));
+  for (const [world, star] of [[w, b], [back, back.bodies[0]]]) { world.become(star, 'redgiant'); assert.ok(star.kind === 'redgiant' && star.name === 'Bob'); }
+  const plain = w.add('yellow', 50, 0); w.become(plain, 'redgiant');
+  assert.notEqual(plain.name, 'Bob'); assert.notEqual(plain.name, 'Yellow Star');
+});
+
 test('closer to a star is hotter, all the way', () => {
   const w = new World(), b = w.add('rocky', 0, 0);
   let last = 0;

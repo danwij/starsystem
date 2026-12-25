@@ -87,6 +87,10 @@ input[type=range]:focus-visible { outline: 3px solid var(--sea); outline-offset:
 #card-close { position: absolute; top: 12px; right: 12px; }
 #card-pic { width: 112px; height: 112px; border-radius: 50%; background: var(--pic); border: var(--line); display: block; }
 #card h2 { font-size: 29px; font-weight: 800; line-height: 1.05; margin-top: 10px; text-wrap: balance; }
+#card-name { display: block; width: 100%; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-bottom: 3px solid transparent; border-radius: 0; text-overflow: ellipsis; user-select: text; -webkit-user-select: text; }
+#card-name:read-write { border-bottom: 3px dashed var(--soft); cursor: text; }
+#card-name:focus { outline: 0; }
+#card-name:read-write:focus { border-bottom: 3px solid var(--sea); }
 #card-kind { color: var(--soft); font-size: 17px; }
 #card-temp { font-size: 18px; font-weight: 700; margin-top: 6px; font-variant-numeric: tabular-nums; }
 #card-fact { font-size: 20px; margin: 8px 0 14px; text-wrap: pretty; }
@@ -223,7 +227,7 @@ dialog h3 { font-size: 23px; font-weight: 800; margin: 22px 0 10px; }
   #tip { width: max-content; white-space: normal; text-align: center; font-size: 17px; padding: 8px 16px 6px; }
   #card { top: 66px; left: 10px; padding: 12px 14px 14px; }
   #card-pic { float: left; width: 56px; height: 56px; margin-right: 12px; }
-  #card h2 { font-size: 22px; margin-top: 0; padding-right: 44px; }
+  #card h2 { display: flow-root; font-size: 22px; margin-top: 0; padding-right: 44px; } /* flow-root: beside the picture, not below it */
   #card-kind, #card-temp { font-size: 15px; margin-top: 2px; }
   #card-fact { clear: left; font-size: 16px; padding-top: 6px; margin: 0 0 10px; }
   #card-buttons button { font-size: 16px; }

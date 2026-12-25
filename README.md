@@ -26,6 +26,7 @@ When it starts, the game asks GitHub whether there is a newer version. The Windo
 - Crashes go much like real ones: most worlds melt together, only a very fast hit breaks them, and a fast hit on the side lets both go on. Small rocks always break
 - Time slider: from real time to 1 month per second. Slow time down to follow something at almost light speed
 - Tap something to visit it and read (or hear) about it; drag it to move it
+- Tap the name on its card to give it a name of your own. It keeps that name when it grows older or changes, and in saved games
 - Drag empty space to look around, drag with the right mouse button to move around, scroll or use + / − to zoom. On a touch screen: slide two fingers to move around, pinch to zoom
 - Settings (the gear): fun or realistic scale for new games (see below), cartoon or realistic style (picture and buttons), music on or off, window or full screen, resolution (Auto: full screen, as sharp as the computer can manage), frame rate limit
 - The sticker book lists 37 things to make happen, with hints

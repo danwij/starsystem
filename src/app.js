@@ -127,11 +127,12 @@ const showSpeak = () => { $('speak').hidden = !voices().length; };
 window.speechSynthesis?.addEventListener('voiceschanged', showSpeak); showSpeak();
 
 function showCard(id, b, go) {
-  const k = info(id), kind = b?.former ? `Former ${k.name}` : k.name;
+  const k = info(id);
   card = { id, b }; follow = go && b && b.group !== 'sky' ? b : null;
   setPic($('card-pic'), id);
-  $('card-name').textContent = b?.name || k.name;
-  $('card-kind').textContent = b && b.name !== kind ? kind : ''; $('card-kind').hidden = !$('card-kind').textContent;
+  const el = $('card-name'), name = b?.name || k.name;
+  el.readOnly = !b; if (el.value.trim() !== name) el.value = name; // not under the fingers of someone typing
+  showKind();
   $('card-fact').textContent = (b?.kind === id && b.fact) || (b?.former ? k.former : k.fact);
   showTemp();
   $('grow').hidden = !b || !world.canGrow(b);
@@ -139,6 +140,8 @@ function showCard(id, b, go) {
   $('explode').hidden = !b || !world.canExplode(b); $('remove').hidden = !b;
   $('card').hidden = false; $('card').scrollTop = 0;
 }
+const kindName = () => { const { name } = info(card.id); return card.b?.former ? `Former ${name}` : name; };
+function showKind() { const { b } = card, el = $('card-kind'); el.textContent = b && b.name !== kindName() ? kindName() : ''; el.hidden = !el.textContent; }
 const degrees = new Intl.NumberFormat('en', { style: 'unit', unit: 'celsius', maximumFractionDigits: 0, signDisplay: 'negative' });
 /** Called for every picture, as worlds warm up and cool down while you watch. */
 function showTemp() {
@@ -153,13 +156,19 @@ function visit(b) {
   if (follow) view.zoomTo = view.closeUp(b);
 }
 $('card-close').onclick = () => { play('tap'); closeCard(); };
+$('card-name').oninput = () => { // no name: back to what it is
+  const { b } = card, name = $('card-name').value.trim();
+  b.named = Boolean(name); b.name = name || kindName(); showKind();
+};
+$('card-name').onchange = () => { if (card?.b) $('card-name').value = card.b.name; };
+$('card-name').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('grow').onclick = () => { const { b } = card; play('tap'); world.grow(b); $('grow').hidden = !world.canGrow(b); $('explode').hidden = !world.canExplode(b); };
 $('flare').onclick = () => world.flare(card.b);
 $('explode').onclick = () => { world.boom(card.b); $('grow').hidden = $('explode').hidden = true; };
 $('remove').onclick = () => { const { b } = card; closeCard(); onEvent('burst', b); world.remove(b); if (b.pair) { const o = world.bodies.find(x => x.id === b.pair); if (o) world.remove(o); } };
 $('speak').onclick = () => {
   speechSynthesis.cancel();
-  const s = new SpeechSynthesisUtterance(`${$('card-name').textContent}. ${$('card-fact').textContent} ${$('card-temp').textContent}`);
+  const s = new SpeechSynthesisUtterance(`${$('card-name').value}. ${$('card-fact').textContent} ${$('card-temp').textContent}`);
   s.voice = voices()[0]; s.lang = s.voice.lang; s.rate = 0.9; s.pitch = 1.1; speechSynthesis.speak(s);
 };
 
@@ -481,7 +490,7 @@ function drawLabels() {
   let n = 0;
   const taken = [], first = { star: 0, hole: 0, dead: 0, planet: 1, moon: 2, rock: 3 };
   if (names && !document.body.classList.contains('in-menu')) for (const b of [...world.bodies].sort((p, q) => first[p.group] - first[q.group])) {
-    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && !b.shot) continue;
+    if (!['star', 'planet', 'moon', 'dead', 'hole'].includes(b.group) && b.kind !== 'comet' && !b.shot && !b.named) continue;
     const s = view.screen(b); if (!s.on) continue;
     const d = Math.hypot(b.x - view.cam.position.x, b.y - view.cam.position.y, b.z - view.cam.position.z);
     if (b.group === 'moon' && d > (world.trueScale ? 5 : 60)) continue;

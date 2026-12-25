@@ -61,10 +61,10 @@ export class World {
     return { m, r: real.r, size: real.r, warm: real.warm, reach: k.reach ? Math.cbrt(m) : 0, soft: 0 }; // well inside where the Sun would steal a moon
   }
 
-  /** Turn b into another kind, keeping place and speed. `size` eases towards the new radius. */
+  /** Turn b into another kind, keeping place, speed and the name the player gave it (`named`). `size` eases towards the new radius. */
   become(b, kind, extra = {}) {
     const size = b.size;
-    Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0, shot: null }, extra);
+    Object.assign(b, this.traits(kind), { age: 0, fed: 0, novas: 0, shot: null }, b.named && { name: b.name }, extra);
     b.size = size;
     this.on('changed', b);
   }
@@ -329,7 +329,7 @@ export class World {
     const T = b.temp, former = b.kind === 'lava' ? T < 900 : b.kind === 'ice' && T > 273;
     if (former !== Boolean(b.former)) {
       b.former = former;
-      if (b.name.endsWith(k.name)) b.name = former ? `Former ${k.name}` : k.name; // a name of its own stays
+      if (!b.named && b.name.endsWith(k.name)) b.name = former ? `Former ${k.name}` : k.name; // a name of its own stays
       this.on('changed', b);
     }
     // heat: -1 frozen, 0 normal, 1 dried out, 2 melted
